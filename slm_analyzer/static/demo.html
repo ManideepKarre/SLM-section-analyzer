@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SLM Section Analyzer</title>
+<!-- Single static page, no frameworks and no external requests (works offline).
+     Served by slm_analyzer/service.py at "/"; it calls POST /analyze on the same service. -->
+<style>
+  :root {
+    --paper: #f5f2eb;
+    --surface: #fffdf8;
+    --ink: #23262b;
+    --ink-soft: #4a4f57;
+    --muted: #7a7e85;
+    --line: #e3ddd1;
+    --line-strong: #cfc7b8;
+    --accent: #1f5c58;
+    --accent-soft: #e2eeec;
+
+    --major: #b0442e;
+    --major-tint: #f7e2dc;
+    --major-mark: #f3d2c8;
+    --minor: #9a6a0c;
+    --minor-tint: #faefd6;
+    --minor-mark: #f5e2b0;
+    --good: #3c7652;
+    --good-tint: #e2efe5;
+    --good-mark: #d3e8d8;
+
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --serif: "Iowan Old Style", "Charter", "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 15px/1.55 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+
+  /* ---------- header ---------- */
+  .masthead {
+    max-width: 1320px; margin: 0 auto; padding: 28px 32px 18px;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand-mark {
+    width: 40px; height: 40px; border-radius: 9px; flex: none;
+    background: var(--accent); color: #f5f2eb;
+    display: grid; place-items: center; font: 600 22px/1 var(--serif);
+  }
+  .brand h1 { margin: 0; font: 600 23px/1.15 var(--serif); letter-spacing: -0.01em; }
+  .brand p { margin: 3px 0 0; color: var(--muted); font-size: 13.5px; }
+  .byline { color: var(--ink-soft); font-size: 14px; white-space: nowrap; padding-bottom: 2px; }
+  .byline b { font-weight: 600; color: var(--ink); }
+
+  /* ---------- layout ---------- */
+  .layout {
+    max-width: 1320px; margin: 0 auto; padding: 24px 32px 48px;
+    display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 28px; align-items: start;
+  }
+  .panel {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 20px; border-bottom: 1px solid var(--line);
+  }
+  .eyebrow {
+    margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted);
+  }
+  .left { position: sticky; top: 16px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
+  .left .panel-body { overflow: auto; padding: 20px; flex: 1; scroll-behavior: smooth; }
+
+  /* ---------- input form ---------- */
+  .fields { display: grid; grid-template-columns: 1.6fr 1fr; gap: 12px; margin-bottom: 12px; }
+  label.field { display: block; }
+  label.field span { display: block; font-size: 12.5px; color: var(--ink-soft); margin-bottom: 4px; }
+  input[type=text], textarea {
+    width: 100%; background: #fff; border: 1px solid var(--line-strong); border-radius: 8px;
+    padding: 9px 11px; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  input[type=text]:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  textarea { min-height: 46vh; resize: vertical; font: 15px/1.6 var(--serif); }
+  .form-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+  .hint { color: var(--muted); font-size: 13px; }
+  .btn {
+    border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 8px;
+    padding: 9px 18px; font-weight: 600; cursor: pointer; transition: filter .15s; white-space: nowrap;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:disabled { opacity: .55; cursor: progress; }
+  .btn.ghost { background: transparent; color: var(--accent); border-color: var(--line-strong); font-weight: 500; padding: 5px 12px; font-size: 13.5px; }
+  .btn.ghost:hover { border-color: var(--accent); }
+
+  /* ---------- reading view ---------- */
+  .doc-title { margin: 0 0 2px; font: 600 19px/1.3 var(--serif); }
+  .doc-sub { margin: 0 0 16px; color: var(--muted); font-size: 13.5px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 16px; font-size: 12.5px; color: var(--ink-soft); }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+  .doc-text { font: 16.5px/1.75 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere; color: #2a2d31; }
+  mark.q { color: inherit; border-radius: 3px; padding: 1px 0; cursor: pointer; transition: box-shadow .2s, background-color .2s; }
+  mark.q.major { background: var(--major-mark); box-shadow: inset 0 -2px 0 var(--major); }
+  mark.q.minor { background: var(--minor-mark); box-shadow: inset 0 -2px 0 var(--minor); }
+  mark.q.strength { background: var(--good-mark); box-shadow: inset 0 -2px 0 var(--good); }
+  mark.q.flash { animation: flash 1.8s ease-out; }
+  @keyframes flash {
+    0%, 35% { box-shadow: 0 0 0 3px var(--ink), inset 0 -2px 0 transparent; }
+    100% { box-shadow: 0 0 0 3px transparent; }
+  }
+  sup.tag {
+    font: 600 10px/1 var(--sans); padding: 2px 4px; border-radius: 4px; margin: 0 2px 0 1px;
+    color: #fff; vertical-align: 4px; cursor: pointer;
+  }
+  sup.tag.major { background: var(--major); }
+  sup.tag.minor { background: var(--minor); }
+  sup.tag.strength { background: var(--good); }
+
+  /* ---------- review column ---------- */
+  .right { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+  .placeholder { padding: 44px 28px; text-align: center; color: var(--muted); }
+  .placeholder h2 { margin: 0 0 6px; font: 600 18px/1.3 var(--serif); color: var(--ink-soft); }
+  .placeholder p { margin: 0 auto; max-width: 400px; }
+  .steps { list-style: none; margin: 22px auto 0; padding: 0; max-width: 360px; text-align: left; font-size: 14px; color: var(--ink-soft); }
+  .steps li { display: flex; gap: 10px; margin: 8px 0; }
+  .steps b { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-size: 12px; }
+
+  .loading { padding: 34px 28px; text-align: center; }
+  .loading .clock { font: 600 34px/1 var(--mono); color: var(--accent); margin: 6px 0 10px; }
+  .bar { height: 4px; background: var(--accent-soft); border-radius: 4px; overflow: hidden; max-width: 320px; margin: 16px auto 0; }
+  .bar::after { content: ""; display: block; height: 100%; width: 35%; background: var(--accent); border-radius: 4px; animation: slide 1.6s ease-in-out infinite; }
+  @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(290%); } }
+  .error { padding: 20px; border-left: 4px solid var(--major); }
+  .error h2 { margin: 0 0 6px; font-size: 16px; color: var(--major); }
+  .error pre { margin: 10px 0 0; max-height: 240px; overflow: auto; background: #faf7f1; padding: 10px; border-radius: 6px; font: 12px/1.5 var(--mono); white-space: pre-wrap; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .stat { padding: 14px 18px; border-left: 1px solid var(--line); }
+  .stat:first-child { border-left: 0; }
+  .stat .n { font: 600 26px/1.1 var(--serif); }
+  .stat .n small { font-size: 15px; color: var(--muted); font-weight: 500; }
+  .stat .l { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .stat.major .n { color: var(--major); }
+  .stat.minor .n { color: var(--minor); }
+  .stat.ok .n { color: var(--good); }
+  .stat.warn .n { color: var(--major); }
+
+  .section { padding: 18px 20px 20px; }
+  .section + .section { border-top: 1px solid var(--line); }
+  .section h2 { margin: 0 0 12px; font: 600 16px/1.3 var(--serif); display: flex; align-items: baseline; gap: 8px; }
+  .section h2 .count { font: 500 12.5px/1 var(--sans); color: var(--muted); }
+  .summary-text { margin: 0; font: 16px/1.65 var(--serif); color: var(--ink-soft); }
+
+  .card {
+    position: relative; border: 1px solid var(--line); border-left: 4px solid var(--line-strong); border-radius: 8px;
+    padding: 12px 14px 12px 14px; margin-top: 10px; background: #fff; cursor: pointer;
+    transition: border-color .15s, box-shadow .15s, transform .15s;
+  }
+  .card:first-of-type { margin-top: 0; }
+  .card:hover { box-shadow: 0 2px 10px rgba(40, 34, 20, .07); }
+  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .card.major { border-left-color: var(--major); }
+  .card.minor { border-left-color: var(--minor); }
+  .card.strength { border-left-color: var(--good); }
+  .card.active { box-shadow: 0 0 0 2px var(--ink); }
+  .card-top { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .num { font: 600 11px/1 var(--mono); color: var(--muted); }
+  .pill { font: 600 11px/1 var(--sans); letter-spacing: .05em; text-transform: uppercase; padding: 4px 7px; border-radius: 999px; }
+  .pill.major { color: var(--major); background: var(--major-tint); }
+  .pill.minor { color: var(--minor); background: var(--minor-tint); }
+  .pill.strength { color: var(--good); background: var(--good-tint); }
+  .card .point { margin: 0; font-weight: 600; line-height: 1.45; }
+  .card blockquote {
+    margin: 8px 0 0; padding: 0 0 0 10px; border-left: 2px solid var(--line-strong);
+    font: italic 14px/1.55 var(--serif); color: var(--ink-soft);
+  }
+  .qstatus { display: inline-block; margin-top: 6px; font: 500 11.5px/1.3 var(--sans); }
+  .qstatus.ok { color: var(--good); }
+  .qstatus.near { color: var(--minor); }
+  .qstatus.bad { color: var(--major); }
+  .fix { margin: 8px 0 0; font-size: 14px; color: var(--ink-soft); }
+  .fix b { color: var(--accent); font-weight: 600; }
+  ol.improve { margin: 0; padding-left: 20px; }
+  ol.improve li { margin: 6px 0; padding-left: 4px; }
+  ol.improve li::marker { color: var(--accent); font-weight: 600; }
+  .meta { padding: 12px 20px; font: 12px/1.6 var(--mono); color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 16px; }
+
+  .foot { max-width: 1320px; margin: 0 auto; padding: 0 32px 32px; color: var(--muted); font-size: 12.5px; }
+
+  [hidden] { display: none !important; }
+
+  @media (max-width: 960px) {
+    .masthead { padding: 20px 16px 14px; flex-direction: column; align-items: flex-start; gap: 8px; }
+    .layout { grid-template-columns: 1fr; padding: 16px; gap: 18px; }
+    .left { position: static; max-height: none; }
+    .left .panel-body { overflow: visible; }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat:nth-child(3) { border-left: 0; }
+    .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
+    .fields { grid-template-columns: 1fr; }
+    .foot { padding: 0 16px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">§</div>
+    <div>
+      <h1>SLM Section Analyzer</h1>
+      <p>Reviews one section of a research paper with a small language model running on a CPU.</p>
+    </div>
+  </div>
+  <div class="byline">by <b>Manideep Karre</b></div>
+</header>
+
+<main class="layout">
+  <!-- LEFT: the section (input form, then the reading view with highlighted quotes) -->
+  <section class="panel left" aria-label="Section text">
+    <div class="panel-head">
+      <p class="eyebrow" id="left-label">Section text</p>
+      <button class="btn ghost" id="edit-btn" type="button" hidden>Edit text</button>
+    </div>
+    <div class="panel-body">
+      <form id="form" autocomplete="off">
+        <div class="fields">
+          <label class="field"><span>Paper title</span><input type="text" id="title" placeholder="e.g. Preference signals in DPO"></label>
+          <label class="field"><span>Section name</span><input type="text" id="sec" placeholder="e.g. Methods"></label>
+        </div>
+        <textarea id="text" placeholder="Paste one section of a paper here (at least 50 characters)." aria-label="Section text"></textarea>
+        <div class="form-foot">
+          <span class="hint" id="count">0 words</span>
+          <button class="btn" id="go" type="submit">Analyze section</button>
+        </div>
+      </form>
+      <article id="reader" hidden>
+        <h2 class="doc-title" id="doc-title"></h2>
+        <p class="doc-sub" id="doc-sub"></p>
+        <div class="legend">
+          <span><i style="background:var(--major-mark);box-shadow:inset 0 -2px 0 var(--major)"></i>Major issue</span>
+          <span><i style="background:var(--minor-mark);box-shadow:inset 0 -2px 0 var(--minor)"></i>Minor issue</span>
+          <span><i style="background:var(--good-mark);box-shadow:inset 0 -2px 0 var(--good)"></i>Strength</span>
+        </div>
+        <div class="doc-text" id="doc-text"></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- RIGHT: the review -->
+  <div class="right" id="right" aria-live="polite">
+    <div class="panel placeholder" id="empty">
+      <h2>No review yet</h2>
+      <p>Paste a section on the left and press <b>Analyze section</b>.</p>
+      <ol class="steps">
+        <li><b>1</b><span>The model reads the section and writes a structured review.</span></li>
+        <li><b>2</b><span>Every quote it gives is checked against your text.</span></li>
+        <li><b>3</b><span>Click an issue to jump to the sentence it is about.</span></li>
+      </ol>
+    </div>
+    <div class="panel loading" id="loading" hidden>
+      <p class="eyebrow">Analysing on CPU</p>
+      <div class="clock" id="clock">0:00</div>
+      <div class="hint">A small model on a laptop CPU usually needs 1 to 3 minutes per section.</div>
+      <div class="bar"></div>
+    </div>
+    <div class="panel error" id="error" hidden></div>
+    <div id="result" hidden></div>
+  </div>
+</main>
+
+<p class="foot">Runs a local open model; nothing leaves this machine. Quotes are checked word for word against the pasted text: <b>verified</b> means found as written, <b>close match</b> means nearly identical, <b>not found</b> means the model did not quote the text.</p>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const VERIFIED = ["exact", "elided", "format_only"];
+  const STATUS_TEXT = {
+    exact: ["ok", "✓ Quote verified in text"],
+    elided: ["ok", "✓ Quote verified (shortened with …)"],
+    format_only: ["ok", "✓ Quote verified (formatting differs)"],
+    near_miss: ["near", "≈ Close match, not word for word"],
+    fabricated: ["bad", "✗ Quote not found in the text"],
+    too_short: ["bad", "✗ Quote too short to check"],
+  };
+
+  // ---------- word count ----------
+  const updateCount = () => {
+    const n = ($("text").value.match(/\S+/g) || []).length;
+    $("count").textContent = n + (n === 1 ? " word" : " words");
+  };
+  $("text").addEventListener("input", updateCount);
+
+  // ---------- locating quotes in the section text ----------
+  // Build a normalised copy of the text (lower case, one space for any whitespace run, straight quotes, plain
+  // hyphens) plus a map from each normalised character back to its position in the original text.
+  function normaliseWithMap(s) {
+    let out = "", map = [], prevSpace = false;
+    for (let i = 0; i < s.length; i++) {
+      let c = s[i];
+      if (/\s/.test(c)) {
+        if (prevSpace || out.length === 0) continue;
+        c = " "; prevSpace = true;
+      } else {
+        prevSpace = false;
+        if ("‘’‛′".includes(c)) c = "'";
+        else if ("“”‟″".includes(c)) c = '"';
+        else if ("‐‑‒–—−".includes(c)) c = "-";
+        else c = c.toLowerCase();
+      }
+      out += c; map.push(i);
+    }
+    return { norm: out, map };
+  }
+  const norm = (s) => normaliseWithMap(s).norm.trim().replace(/^["']+|["'.]+$/g, "");
+
+  // Returns a list of [start, end) ranges in the original text, or [] if the quote cannot be placed.
+  function locate(src, quote) {
+    const q = norm(quote);
+    if (q.length < 8) return [];
+    const at = (needle, from) => {
+      const i = src.norm.indexOf(needle, from || 0);
+      return i < 0 ? null : [src.map[i], src.map[i + needle.length - 1] + 1, i + needle.length];
+    };
+    // 1) the whole quote
+    const whole = at(q);
+    if (whole) return [[whole[0], whole[1]]];
+    // 2) a quote shortened with "..." : place each piece in order
+    const parts = q.split(/\s*(?:\.\.\.|…|\[\.\.\.\])\s*/).filter((p) => p.length >= 12);
+    if (parts.length > 1) {
+      const out = []; let from = 0;
+      for (const p of parts) {
+        const r = at(p, from);
+        if (!r) return [];
+        out.push([r[0], r[1]]); from = r[2];
+      }
+      return out;
+    }
+    return [];
+  }
+
+  // ---------- rendering ----------
+  function render(d, text, title, sectionName) {
+    const review = d.review;
+    const qc = d.quote_check_after_repair || d.quote_check || { details: [], counts: {}, total: 0 };
+    const detail = {};
+    (qc.details || []).forEach((x) => { detail[x.where] = x; });
+
+    // One entry per quote-bearing item. Issues are shown major-first; numbers follow that order.
+    const issues = review.issues.map((x, i) => ({ ...x, where: "issues[" + i + "]", kind: x.severity === "major" ? "major" : "minor" }));
+    issues.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "major" ? -1 : 1));
+    issues.forEach((x, i) => { x.label = String(i + 1); });
+    const strengths = review.strengths.map((x, i) => ({ ...x, where: "strengths[" + i + "]", kind: "strength", label: "S" + (i + 1) }));
+    const items = [...issues, ...strengths];
+
+    // Place quotes in the text. For close matches the server reports the best-matching span; use it.
+    const src = normaliseWithMap(text);
+    const ranges = [];
+    items.forEach((it) => {
+      const det = detail[it.where] || {};
+      let found = locate(src, it.quote);
+      if (!found.length && det.status === "near_miss" && det.span) found = locate(src, det.span);
+      it.located = found.length > 0;
+      found.forEach(([s, e], k) => ranges.push({ s, e, it, last: k === found.length - 1 }));
+    });
+    ranges.sort((a, b) => a.s - b.s || b.e - a.e);
+
+    // Build the highlighted text. Overlapping quotes: the later one is trimmed to start where the earlier ends.
+    let html = "", pos = 0;
+    ranges.forEach((r) => {
+      let s = Math.max(r.s, pos);
+      if (s >= r.e) return; // fully inside an earlier quote: its card still shows the quote text
+      html += esc(text.slice(pos, s));
+      html += '<mark class="q ' + r.it.kind + '" data-ref="' + r.it.where + '">' + esc(text.slice(s, r.e)) + "</mark>";
+      if (r.last) html += '<sup class="tag ' + r.it.kind + '" data-ref="' + r.it.where + '">' + r.it.label + "</sup>";
+      pos = r.e;
+    });
+    html += esc(text.slice(pos));
+    $("doc-text").innerHTML = html;
+    $("doc-title").textContent = title || "Untitled paper";
+    $("doc-sub").textContent = (sectionName || "Section") + " · " + (text.match(/\S+/g) || []).length + " words";
+
+    // Summary bar
+    const nMajor = issues.filter((x) => x.kind === "major").length;
+    const nMinor = issues.length - nMajor;
+    const nVer = VERIFIED.reduce((a, k) => a + ((qc.counts || {})[k] || 0), 0);
+    const allOk = qc.total > 0 && nVer === qc.total;
+
+    const card = (it) => {
+      const det = detail[it.where] || {};
+      const [cls, label] = STATUS_TEXT[det.status] || ["near", "Quote not checked"];
+      const where = it.located ? "" : (det.status && VERIFIED.includes(det.status) ? " (could not highlight)" : "");
+      const pill = it.kind === "strength" ? "Strength" : it.kind;
+      return '<div class="card ' + it.kind + '" tabindex="0" role="button" data-ref="' + it.where + '" aria-label="Show quote in text">' +
+        '<div class="card-top"><span class="pill ' + it.kind + '">' + pill + '</span><span class="num">#' + it.label + "</span></div>" +
+        '<p class="point">' + esc(it.point) + "</p>" +
+        "<blockquote>“" + esc(it.quote) + "”</blockquote>" +
+        '<span class="qstatus ' + cls + '">' + label + where + "</span>" +
+        (it.suggestion ? '<p class="fix"><b>Fix:</b> ' + esc(it.suggestion) + "</p>" : "") +
+        "</div>";
+    };
+
+    const m = d.meta || {};
+    $("result").innerHTML =
+      '<div class="panel">' +
+        '<div class="stats">' +
+          '<div class="stat"><div class="n">' + issues.length + '</div><div class="l">Issues found</div></div>' +
+          '<div class="stat major"><div class="n">' + nMajor + '</div><div class="l">Major</div></div>' +
+          '<div class="stat minor"><div class="n">' + nMinor + '</div><div class="l">Minor</div></div>' +
+          '<div class="stat ' + (allOk ? "ok" : "warn") + '"><div class="n">' + nVer + "<small>/" + qc.total + '</small></div><div class="l">Quotes verified</div></div>' +
+        "</div>" +
+      "</div>" +
+      '<div class="panel">' +
+        '<div class="section"><h2>Summary</h2><p class="summary-text">' + esc(review.summary) + "</p></div>" +
+        '<div class="section"><h2>Issues <span class="count">' + issues.length + " · click one to see it in the text</span></h2>" + issues.map(card).join("") + "</div>" +
+        '<div class="section"><h2>Strengths <span class="count">' + strengths.length + "</span></h2>" + strengths.map(card).join("") + "</div>" +
+        '<div class="section"><h2>Suggested improvements</h2><ol class="improve">' + review.suggested_improvements.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ol></div>" +
+        '<div class="meta"><span>' + esc(m.model || "model") + "</span><span>" + (m.latency_s ?? "?") + " s</span><span>" +
+          (m.prompt_tokens ?? "?") + " in + " + (m.completion_tokens ?? "?") + " out tokens</span>" +
+          (m.prompt_version ? "<span>prompt " + esc(m.prompt_version) + "</span>" : "") +
+          (m.quotes_repaired ? "<span>" + m.quotes_repaired + " quote(s) snapped to source</span>" : "") +
+          (m.used_fallback ? "<span>fallback model used</span>" : "") +
+        "</div>" +
+      "</div>";
+
+    show("result");
+    $("form").hidden = true; $("reader").hidden = false; $("edit-btn").hidden = false;
+    $("left-label").textContent = "Section text · quotes highlighted";
+  }
+
+  // ---------- linking cards and highlights ----------
+  function focusRef(ref, from) {
+    document.querySelectorAll(".card.active").forEach((c) => c.classList.remove("active"));
+    const c = document.querySelector('.card[data-ref="' + ref + '"]');
+    if (c) c.classList.add("active");
+    if (from === "card") {
+      const mk = document.querySelector('mark.q[data-ref="' + ref + '"]');
+      if (!mk) return;
+      const body = mk.closest(".panel-body");
+      const narrow = window.matchMedia("(max-width: 960px)").matches;
+      if (narrow) mk.scrollIntoView({ behavior: "smooth", block: "center" });
+      else {
+        const br = body.getBoundingClientRect(), mr = mk.getBoundingClientRect();
+        body.scrollTo({ top: body.scrollTop + (mr.top - br.top) - body.clientHeight / 2 + mr.height / 2, behavior: "smooth" });
+      }
+      document.querySelectorAll('mark.q[data-ref="' + ref + '"]').forEach((x) => {
+        x.classList.remove("flash"); void x.offsetWidth; x.classList.add("flash");
+      });
+    } else if (c) {
+      c.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+  $("result").addEventListener("click", (e) => { const c = e.target.closest(".card"); if (c) focusRef(c.dataset.ref, "card"); });
+  $("result").addEventListener("keydown", (e) => {
+    const c = e.target.closest(".card");
+    if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); focusRef(c.dataset.ref, "card"); }
+  });
+  $("doc-text").addEventListener("click", (e) => { const m = e.target.closest("[data-ref]"); if (m) focusRef(m.dataset.ref, "mark"); });
+
+  // ---------- states ----------
+  function show(which) {
+    ["empty", "loading", "error", "result"].forEach((id) => { $(id).hidden = id !== which; });
+  }
+  $("edit-btn").addEventListener("click", () => {
+    $("form").hidden = false; $("reader").hidden = true; $("edit-btn").hidden = true;
+    $("left-label").textContent = "Section text";
+    $("text").focus();
+  });
+
+  let timer = null;
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = $("text").value, title = $("title").value.trim(), sec = $("sec").value.trim();
+    if (text.trim().length < 50) {
+      $("error").innerHTML = "<h2>Section too short</h2><p>Please paste at least 50 characters of a paper section.</p>";
+      show("error"); return;
+    }
+    $("go").disabled = true; show("loading");
+    const t0 = Date.now();
+    const tick = () => { const s = Math.floor((Date.now() - t0) / 1000); $("clock").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+    tick(); timer = setInterval(tick, 1000);
+    try {
+      const r = await fetch("/analyze", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, title: title || "Unknown", section_name: sec || "Unknown" }),
+      });
+      const raw = await r.text();
+      let d; try { d = JSON.parse(raw); } catch (_) { d = { detail: raw }; }
+      if (!r.ok || !d.review) {
+        $("error").innerHTML = "<h2>The analysis failed</h2><p>The service answered with status " + r.status +
+          ". This happens when the model returns no valid review; the details below come straight from the service.</p><pre>" +
+          esc(JSON.stringify(d, null, 2)) + "</pre>";
+        show("error");
+      } else {
+        render(d, text, title, sec);
+      }
+    } catch (err) {
+      $("error").innerHTML = "<h2>Could not reach the service</h2><p>" + esc(err.message) + "</p>";
+      show("error");
+    } finally {
+      clearInterval(timer); $("go").disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>

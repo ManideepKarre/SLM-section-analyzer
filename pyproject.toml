@@ -8,3 +8,6 @@ dependencies = ["llama-cpp-python>=0.3", "pydantic>=2", "rapidfuzz>=3", "fastapi
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.setuptools.package-data]
+slm_analyzer = ["static/*.html"]
