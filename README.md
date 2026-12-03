@@ -48,8 +48,8 @@ Requirements: Python 3.10+, about 8 GB free RAM, 3-15 GB disk for models.
 
 ### Linux / macOS
 ```bash
-git clone https://github.com/ManideepKarre/slm-section-analyzer.git
-cd slm-section-analyzer
+git clone https://github.com/ManideepKarre/SLM-section-analyzer.git
+cd SLM-section-analyzer
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt            # compiles llama.cpp for your CPU (5-10 min)
 python scripts/download_models.py qwen3-4b # 2.5 GB; omit the name to fetch all six models
