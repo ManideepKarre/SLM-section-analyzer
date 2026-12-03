@@ -2,9 +2,9 @@
 
 | Model | Calls | Valid JSON % | Quotes exact % | Format-only % | Near-miss % | Fabricated % | Exact after repair % | Seeded flaws found % | ...as major % | Issues/review | Generic issues % |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| gemma3-4b | 6 | 100.0 | 93.5 | 0.0 | 0.0 | 2.2 | 93.5 | None (0) | None | 4.5 | 0.0 |
-| phi4-mini | 16 | 100.0 | 94.3 | 0.0 | 0.0 | 4.3 | 94.3 | 62.5 (8) | 37.5 | 2.188 | 0.0 |
-| qwen3-4b | 16 | 100.0 | 100.0 | 0.0 | 0.0 | 0.0 | 100.0 | 62.5 (8) | 62.5 | 3.75 | 0.0 |
+| gemma3-4b | 6 | 100.0 | 82.6 | 6.5 | 4.3 | 2.2 | 93.5 | None (0) | None | 4.5 | 0.0 |
+| phi4-mini | 16 | 100.0 | 72.9 | 7.1 | 14.3 | 4.3 | 94.3 | 62.5 (8) | 37.5 | 2.188 | 0.0 |
+| qwen3-4b | 16 | 100.0 | 95.9 | 1.0 | 3.1 | 0.0 | 100.0 | 62.5 (8) | 62.5 | 3.75 | 0.0 |
 
 ## Consistency across repeated runs
 

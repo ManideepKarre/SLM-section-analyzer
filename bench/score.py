@@ -139,9 +139,15 @@ def cost_per_call(rec: dict, model_name: str, pricing: dict) -> dict:
 def score_model(name: str, recs: list[dict], items: dict, pricing: dict, baseline: dict | None) -> dict:
     # Re-check every quote with the current checker so all models are scored by identical rules,
     # whatever version of the checker was installed when the run happened.
+    # The stored review already has near-miss quotes repaired (originals kept in "quote_original"), so the raw
+    # model behaviour is measured on the originals and the repaired version separately.
     for r in recs:
         if r.get("ok") and r.get("review") and r["item_id"] in items:
-            r["quote_check"] = verify_review(r["review"], items[r["item_id"]]["text"])
+            src = items[r["item_id"]]["text"]
+            original = {k: ([{**x, "quote": x.get("quote_original", x["quote"])} for x in r["review"][k]])
+                        for k in ("strengths", "issues")}
+            r["quote_check"] = verify_review(original, src)
+            r["quote_check_after_repair"] = verify_review(r["review"], src)
     n = len(recs)
     ok = [r for r in recs if r.get("ok") and r.get("review")]
     parse = defaultdict(int)
