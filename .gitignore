@@ -6,3 +6,5 @@ models/
 results/raw/
 .env
 .pytest_cache/
+models
+data/raw/
