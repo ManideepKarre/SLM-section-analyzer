@@ -37,6 +37,13 @@ SEED_KEYWORDS = {
     "causal_from_correlation": r"caus|correlat",
     "data_exclusion": r"remov|exclu|did not support|cherry|selective",
     "no_variance": r"single run|one random seed|one seed|single seed|variance|repeat|significan",
+    # held-out flaw types (improvement round)
+    "missing_growth_rate": r"rate|speed|lowering|pulling|mm/h|growth (rate|speed|condition)",
+    "missing_cooling_rate": r"cool",
+    "deployment_overclaim": r"validat|overclaim|overstat|without (any )?(further )?experiment|deploy|drug discovery",
+    "unsupported_significance": r"significan|statistic|p-value|p value|test",
+    "exclusion_vague": r"exclu|left out|remov|disagree|selection bias|cherry|filter",
+    "eval_tuning": r"cutoff|threshold|tun|optimi|leak|evaluation (set|systems)|circular|best accuracy",
 }
 GENERIC = re.compile(r"^(the )?(section|paper|authors?) (could|should|would|might) (benefit from |provide |include )?"
                      r"(more|additional|further) (detail|details|context|information|explanation|clarity)", re.I)
