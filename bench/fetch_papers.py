@@ -6,7 +6,7 @@ Writes one JSON file per section to data/sections/<paper>__<section>.json with f
 Usage:
   python bench/fetch_papers.py --ids 2612.03912 2611.38426 ...
   python bench/fetch_papers.py --list data/papers.txt
-To use papers you already have (e.g. Scivalon's curated set) see bench/import_sections.py.
+To use papers you already have (e.g. Scivalon's curated set as .txt files) see bench/import_sections.py.
 """
 from __future__ import annotations
 

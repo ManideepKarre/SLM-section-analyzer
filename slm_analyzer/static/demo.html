@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SLM Section Analyzer</title>
 <!-- Single static page, no frameworks and no external requests (works offline).
-     Served by slm_analyzer/service.py at "/"; it calls POST /analyze on the same service. -->
+     Served by slm_analyzer/service.py at "/"; it calls POST /analyze on the same service.
+     Hosted separately (e.g. Netlify), point it at the backend with ?api=https://your-backend.example
+     or by setting SLM_API_BASE in frontend/config.js. -->
 <style>
   :root {
     --paper: #f5f2eb;
@@ -280,7 +282,10 @@
 
 <p class="foot">Runs a local open model; nothing leaves this machine. Quotes are checked word for word against the pasted text: <b>verified</b> means found as written, <b>close match</b> means nearly identical, <b>not found</b> means the model did not quote the text.</p>
 
+<script src="config.js" onerror="void 0"></script>
 <script>
+  // Backend address: same origin by default; ?api=... or window.SLM_API_BASE for a separately hosted frontend.
+  const API_BASE = (new URLSearchParams(location.search).get("api") || window.SLM_API_BASE || "").replace(/\/$/, "");
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -492,7 +497,7 @@
     const tick = () => { const s = Math.floor((Date.now() - t0) / 1000); $("clock").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
     tick(); timer = setInterval(tick, 1000);
     try {
-      const r = await fetch("/analyze", {
+      const r = await fetch(API_BASE + "/analyze", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, title: title || "Unknown", section_name: sec || "Unknown" }),
       });

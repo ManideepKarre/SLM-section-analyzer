@@ -138,6 +138,44 @@ Troubleshooting:
 - Very slow first request: Ollama loads the model into RAM on the first call (10–30 s). Later calls are faster.
 - `KeyError` for SLM_MODEL: use a key from `configs/models.yaml` (`ollama-qwen3-1.7b` or `ollama-qwen3-4b`).
 
+## Deployment (backend on Railway, frontend on Netlify)
+
+Not deployed or load-tested as part of this project: the Dockerfile was not built here, and nothing was deployed
+to Railway or Netlify. The service, the CORS setting and the frontend configuration were tested locally. Treat
+this as a recipe, not a verified production setup.
+
+**Backend (Railway).** The repo has a `Dockerfile`: Python 3.12, llama-cpp-python (prebuilt CPU wheel, or a
+compile as fallback), the service, and the Qwen3-4B GGUF baked into the image (~2.5 GB).
+1. In Railway: New Project → Deploy from GitHub repo → this repo. Railway detects the Dockerfile.
+2. Service settings → Resources: at least **4 vCPU and 6 GB RAM** (the model needs ~3 GB once loaded). That needs the
+   Hobby plan or higher (Free/Trial allow 0.5–1 GB RAM).
+3. Variables: `SLM_CORS_ORIGINS=https://<your-site>.netlify.app` (lets the frontend call the API). Optional:
+   `SLM_PROMPT=v4`, `SLM_RULES=1`. For a smaller image, build with the argument `MODEL=qwen3-1.7b`.
+4. Optional: attach a volume at `/app/cache` so cached reviews survive redeploys.
+5. Check `https://<service>.up.railway.app/health`. The service itself also serves the demo page at `/`.
+
+*Alternative with Ollama:* run the official `ollama/ollama` image as a second Railway service, pull the model
+there (`ollama pull qwen3:4b-instruct-2507-q4_K_M`), and start this service with `SLM_MODEL=ollama-qwen3-4b`
+and `SLM_OLLAMA_URL=http://<ollama-service>.railway.internal:11434`. Simpler model updates, one more service.
+
+**Frontend (Netlify).** The demo page is a single static HTML file. `netlify.toml` copies it to `frontend/`.
+1. Edit `frontend/config.js` to point at the backend: `window.SLM_API_BASE = "https://<service>.up.railway.app";`
+2. In Netlify: Add new site → Import from Git → this repo. The build command and publish folder come from
+   `netlify.toml`.
+3. Without editing the file, `https://<site>.netlify.app/?api=https://<service>.up.railway.app` also works.
+
+**Expected speed and cost on a CPU server.**
+- Measured on a 4-vCPU cloud machine: **~190 s per section** (Qwen3-4B, p90 250 s); Qwen3-1.7B ~85 s. Railway
+  vCPUs are shared, so expect similar or slower times. More vCPUs help prompt reading a lot, but generation only
+  modestly, because it is limited by memory bandwidth. Estimate (not measured): 8 vCPU ≈ 1.5–2 min per section.
+- One request at a time per instance (a lock protects the model). Throughput ≈ 18–20 sections per hour per
+  4-vCPU instance. Scale with replicas.
+- Railway list prices: $20 per vCPU-month and $10 per GB-RAM-month, billed per second
+  (docs.railway.com/pricing/plans, read 2026-12-03). Busy all the time, 4 vCPU + 6 GB ≈ **$0.01 per section**,
+  about 18× GPT-4o mini's $0.000586. Idle, the loaded model still holds RAM (~3–4 GB ≈ $30–40 per month).
+  Same conclusion as REPORT.md: a CPU server is not the cheap option; the cost case is privacy and offline use.
+- Cached reviews return in milliseconds.
+
 ## 5. Reproduce the benchmark
 
 ```bash

@@ -78,10 +78,12 @@ class LlamaCppBackend(Backend):
 
 
 class OllamaBackend(Backend):
-    def __init__(self, model: str, host: str = "http://localhost:11434", num_ctx: int = 8192,
+    def __init__(self, model: str, host: str | None = None, num_ctx: int = 8192,
                  name: str | None = None, think: bool | None = None):
         import httpx
 
+        # SLM_OLLAMA_URL points at an Ollama server elsewhere (e.g. a separate Railway service)
+        host = host or os.environ.get("SLM_OLLAMA_URL", "http://localhost:11434")
         self.model, self.host, self.num_ctx, self.think = model, host.rstrip("/"), num_ctx, think
         self.name = name or f"ollama:{model}"
         self.client = httpx.Client(timeout=1800)

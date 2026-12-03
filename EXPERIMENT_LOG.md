@@ -2,7 +2,7 @@
 
 This is the full step-by-step journal of the project: every decision, command, failure and change, in the
 order it happened, with the reason, the alternatives considered and the lesson. It is exported from the living
-project journal (a shared document kept during the work) and refreshed at the end of each work block.
+project journal (a shared document kept during the work) with `scripts/export_journal.py`.
 
 What is left out of this export: the personal timeline/contact list and interview preparation notes. The
 early "risks" and "results" placeholders are replaced by the real documents:
@@ -72,6 +72,9 @@ Six steps logged so far, all planning and setup. Nothing has been built or bench
 
 | # | Date (Berlin) | Step | Result |
 | --- | --- | --- | --- |
+| 26 | Dec 3, ~20:45 | Improvement round, run 0: tuning 5/8 -> 8/8 planted flaws; held-out 0/6 -> 1/6 | Partial success: does not generalise well |
+| 25 | Dec 3, ~19:30 | Determinism: temperature 0 default, result cache, 25x repeatability test queued | Code pushed, tests pass; runs overnight |
+| 24 | Dec 3, ~19:20 | Brief coverage: model selection doc, Windows/Ollama demo, failure cases, experiment log, fallback + long-section tests | Docs pushed; real-model tests queued |
 | 23 | Dec 3, ~19:00 | Wrote the before/after comparison script (incl. derived 'v4 prompt only') | Success; waits for runs |
 | 22 | Dec 3, ~18:50 | Built 6-section held-out set (after freezing v4) and queued the improvement runs | Success; runs start after 7B |
 | 21 | Dec 3, ~18:45 | Goal change: improvement round. Built prompt v4 (checklists, severity rules), rule-based safety net, two-step mode | Built and unit-tested; frozen in commit 27c16e7 |
@@ -122,9 +125,9 @@ Each entry answers: what, why, alternatives considered, exact commands or code, 
 
 - **What:** Vedansh (technical contact) confirmed on Dec 3 that he will send curated papers and GPT-4o mini baseline results shortly.
 - **Why it matters:** The fair comparison needs the same papers the baseline was run on.
-- **Result:** Not received yet at the time of writing.
+- **Result:** Not received yet at the time of writing. Update Dec 3, ~23:00 Berlin: still not received. The whole benchmark therefore uses open-access arXiv papers (5 papers for the main set, 2 new papers for the held-out set, 2 chemistry/materials papers added on request), and the GPT-4o mini baseline was run by us on the same sections with Mani's key. If Vedansh's papers and baseline outputs arrive, they plug in without code changes: bench/import\_sections.py turns plain-text sections into the benchmark format, and bench/import\_baseline.py imports recorded GPT-4o mini outputs.
 - **Plan if it is late:** Start model selection and the service using open-access papers (for example from arXiv), then swap in Vedansh's papers when they arrive. This keeps Dec 3 productive.
-- **Success/fail:** Pending.
+- **Success/fail: Not received (as of Dec 3 evening); worked around with open-access papers, import path ready.**
 
 #### Entry 4. Set the full-transparency rule
 
@@ -319,6 +322,33 @@ pdftotext -layout "brief.pdf" -
 - **Alternatives considered:** Extending `score.py`; rejected because the comparison needs two different item sets and the derived variant, and keeping `score.py` unchanged keeps earlier numbers reproducible.
 - **Status:** Qwen2.5-7B run at 8/16 sections; improvement runs start automatically afterwards. Sanity check on existing data: v3 run 0 on the tuning set finds 5/8 planted flaws (all as major), 96.9% exact quotes, 182 s per section.
 - **Interview angle:** "How do you know the rules helped and not just the prompt?" The table splits them; and the held-out set (built after freezing v4, new wording) shows whether either part generalises.
+
+#### Entry 24. Covering every line of the brief (Dec 3, ~19:20 Berlin)
+
+- **Why:** Mani listed 7 missing items: model selection doc, long-section test, fallback test, failure cases doc, REPORT.md, experiment log in the repo, Windows demo guide.
+- **Done now:** `docs/MODEL_SELECTION.md` (six models with size, licence, context, measured speed/quality; rejected models with reasons); README "Demo" section for Windows + Ollama with no compiling and a 60 MB `requirements-demo.txt`; `docs/FAILURE_CASES.md` with real examples by section id; `EXPERIMENT_LOG.md` exported from this journal (personal timeline/contacts and interview notes left out).
+- **Disk constraint:** The demo laptop has ~2 GB free. Qwen3-4B through Ollama is 2.5 GB, so the guide uses `qwen3:1.7b` (~1.4 GB) and states that it is weaker (78% exact quotes, 31% planted flaws).
+- **Ollama backend fixes found while writing the guide:** it didn't pass `finish_reason`, so the truncation retry never fired on Ollama; it sent the schema with long length limits (risky for grammar conversion); added a `think: false` option for Qwen3 hybrid models. Not tested end-to-end because ollama.com is blocked on the build machine. Checked with a mocked server.
+- **Fallback test:** unit tests with deliberately broken backends (prose, cut-off JSON, wrong schema, made-up quotes) all show the right chain: grammar retry, then truncation retry, then escalation. A real-model version runs tonight. Benchmark usage: grammar retry needed on 4/16 sections only in the no-grammar ablation; 0 escalations (not enabled in the benchmark).
+- **Long-section test:** three sections above 3,000 tokens, each with a flaw planted at the very end, reviewed chunked vs whole. Queued after the improvement round.
+- **Bug found on the way:** both new test scripts read the model registry with the wrong key. Caught by reading the code before the runs started.
+
+#### Entry 25. Determinism and result cache (Dec 3, ~19:30 Berlin)
+
+- **Why:** Kickoff requirement: the same section analysed 25 times must give the same output.
+- **What:** Service and CLI default to temperature 0 (greedy decoding), seed 0, a fixed prompt version and one model file. In deterministic mode the llama.cpp state is reset before each call, so a previous request's reused prompt cache can't influence the next. New `slm_analyzer/cache.py`: the key is the SHA-256 of text + title + section name + model identity (name, file name, file size) + prompt version + every output-changing setting. One JSON file per key in `cache/`, written atomically. `meta.cached` shows a hit. Failed reviews are never cached.
+- **Alternatives:** Cache only (rejected: it hides whether the model itself is deterministic, and the first call for any new input would still vary); caching in the HTTP layer only (rejected: the CLI should behave the same).
+- **Test design:** `bench/repeatability_test.py` runs (a) cache off: 25 fresh analyses per section, and (b) cache on: 25 calls. Two normal sections get 25 uncached runs each; the long section (2 chunks, ~7 min per run) gets 10 to fit the time budget. This is stated openly.
+- **Honest limit:** Determinism at temperature 0 is not the same as stability: with different seeds at temperature 0.2 the benchmark issue overlap is 0.62, so the review content depends on sampling. The report will show both.
+
+#### Entry 26. Improvement round, first results (Dec 3, ~20:45 Berlin)
+
+- **Tuning set (16 sections, 8 planted flaws), v3 -> v4 prompt only (derived) -> v4 + rules:** planted flaws found 5/8 -> 6/8 -> 8/8 (all major); exact quotes 96.9% -> 95.0% -> 95.0% (model quotes only); issues per review 3.75 -> 4.06 -> 4.38; time 182 s -> 198 s per section.
+- **Held-out set (6 sections, 6 planted flaws, new wording):** found 0/6 -> 1/6 -> 1/6 (only "highly significant" without a test); exact quotes 67.6% -> 80.0%; time 176 s -> 212 s.
+- **Interpretation:** On the tuning set, the rules catch flaws whose wording they were written for (inflated by construction, as noted when they were written). On new text, the gain is small: deleted parameters (growth and cooling rate), a vague exclusion and an evaluation-tuned cutoff were all missed. The v4 prompt makes the model raise more "missing" issues, but not the right ones (for example "melting temperature not specified" where the text says "above the melting point").
+- **Checked the matcher by hand:** printed every issue for the held-out seeded sections. No missed match; the flaws really were not raised.
+- **Lesson:** Rules and checklists tuned on a few examples overfit their wording. A held-out set built after freezing is what exposed it.
+- **Next:** run 1 for both variants and the two-step variant (~1 h), then the long-section, fallback and repeatability tests.
 
 #### Template for new entries
 

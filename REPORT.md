@@ -19,8 +19,11 @@ comes from stored outputs (`results/raw/`) and can be recomputed with `python be
   flaws (62.5% vs 75%). JSON validity is 100% for every model thanks to grammar-constrained decoding.
 - **Cost.** GPT-4o mini costs **$0.000586 per section** at list price (measured tokens). The 80% target is
   ≤ $0.000117. Qwen3-4B takes 191 s per section on a 4-vCPU machine:
+  - **Runs on the user's own device, from Scivalon's side:** Scivalon pays **≈ $0 per review**: no API bill and
+    no server. That is a 100% cut in Scivalon's marginal cost. The user pays the electricity instead (next line),
+    and needs a machine with ~3 GB free RAM and 2–3 minutes per section.
   - **Laptop you already own** (electricity only, 35 W extra assumed, €0.396/kWh): $0.000854 per section,
-    **46% more expensive** than the API. Break-even for an 80% cut: ≤ 26 s per section.
+    **46% more expensive** than the API in total. Break-even for an 80% cut: ≤ 26 s per section.
   - **Rented 4-vCPU server** (Hetzner CCX23, $0.137/h, 100% utilised): $0.0073 per section, **about 12× the
     API cost**. Break-even: ≤ 3.1 s per section.
   - The fastest small model (Qwen3-1.7B, 83 s) is 37% cheaper than the API on a laptop's electricity, but its
@@ -110,6 +113,8 @@ problems (see the judge's coverage scores, which are low for every model).
 | qwen3-4b | 191 | 249 | 850 | 4.5 | $0.854 | +46% | $7.27 | +1141% |
 
 Cost model and assumptions (full detail in `results/cost_analysis.md`):
+- **Scenario 0, user's own device, cost to Scivalon:** ≈ $0 per review (software distribution and support
+  aside). The electricity is the user's (Scenario A).
 - **Scenario A, user's own device:** the hardware is already paid for, so the marginal cost is electricity:
   time × 35 W extra (an estimate, not measured) × €0.396/kWh (German household average 2025) × 1.16 $/€.
 - **Scenario B, rented server:** Hetzner CCX23 (4 dedicated vCPU, 16 GB) at €0.1178/h = $0.137/h, assumed 100%
@@ -152,7 +157,10 @@ issues and undoing rule severity upgrades (exact, because rules run after the mo
 \* The model's own quotes before repair; rule quotes are excluded (exact by construction). Held-out quotes are
 lower for every variant because one paper is full of LaTeX chemistry notation.
 
-**What this shows:**
+**What this shows:** the held-out gain (**0/12 → 2/12**, +17 points) is **much smaller** than the tuning-set
+gain (**5/8 → 8/8**, +38 points). The tuning-set number overstates the improvement, and the held-out number is the
+one to quote.
+
 - On the tuning set, everything looks solved (8/8). Most of the gain comes from the rules, and they were written
   with that wording in view. **The tuning-set number is inflated by construction.**
 - On held-out text the gain is real but small: 0 → 2 of 12 planted flaws. Only "This improvement over ipTM was
@@ -269,3 +277,8 @@ Summarised here; examples with section ids in [docs/FAILURE_CASES.md](docs/FAILU
    for it (keywords or a small second call). This attacks the main quality gap.
 5. **Human review** of a sample of reviews by domain experts, to calibrate the automatic metrics.
 6. **Real-laptop run** of the Ollama demo path, measuring time and power with a meter.
+7. **Compare against the latest free/cheap models from Anthropic and Google** with the same benchmark: the
+   current Gemini Flash-Lite (has a free API tier; `gemini-flash-lite` is already in `configs/models.yaml` and
+   needs only `GEMINI_API_KEY`) and the current smallest Claude model (Haiku). The Claude API has no free tier,
+   so this means its lowest-price model. Claude can be reached through Anthropic's OpenAI-compatible endpoint, so
+   it needs one new entry in `configs/models.yaml`, plus a check that strict JSON schemas are supported.

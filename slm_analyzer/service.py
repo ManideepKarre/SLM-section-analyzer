@@ -5,7 +5,8 @@ result cache, so the same section always returns the identical review. Environme
   SLM_MODEL   key in configs/models.yaml (default: default_model)
   SLM_PROMPT  prompt version, v3 or v4 (default v3)
   SLM_RULES   1 = merge the rule-based safety net (default 0)
-  SLM_CACHE   directory for cached reviews (default "cache"); set to "off" to disable"""
+  SLM_CACHE   directory for cached reviews (default "cache"); set to "off" to disable
+  SLM_CORS_ORIGINS  comma-separated frontend origins allowed to call the API (for a separately hosted frontend)"""
 from __future__ import annotations
 
 import os
@@ -22,6 +23,11 @@ from .cache import ResultCache
 from .config import load_models
 
 app = FastAPI(title="SLM Section Analyzer", version="0.1.0")
+# Allow a separately hosted frontend (e.g. Netlify) to call the API: SLM_CORS_ORIGINS="https://my-site.netlify.app"
+if os.environ.get("SLM_CORS_ORIGINS"):
+    from fastapi.middleware.cors import CORSMiddleware
+    app.add_middleware(CORSMiddleware, allow_origins=os.environ["SLM_CORS_ORIGINS"].split(","),
+                       allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 _lock = threading.Lock()  # llama.cpp model objects are not thread-safe: one request at a time
 _state: dict = {}
 _DEMO_HTML = Path(__file__).parent / "static" / "demo.html"
@@ -61,6 +67,13 @@ def analyze(req: AnalyzeRequest):
     for a in out["meta"]["attempts"]:
         a.pop("raw_output", None)
     return out
+
+
+@app.get("/config.js")
+def frontend_config():
+    # Same-origin deployment: the page calls this service, so no extra configuration is needed.
+    from fastapi.responses import Response
+    return Response("window.SLM_API_BASE = window.SLM_API_BASE || '';", media_type="application/javascript")
 
 
 @app.get("/", response_class=HTMLResponse)

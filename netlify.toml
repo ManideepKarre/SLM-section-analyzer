@@ -1,0 +1,4 @@
+# Frontend on Netlify: the same single demo page, calling the backend set in frontend/config.js.
+[build]
+  command = "cp slm_analyzer/static/demo.html frontend/index.html"
+  publish = "frontend"

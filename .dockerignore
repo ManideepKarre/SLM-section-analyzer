@@ -1,0 +1,6 @@
+.venv
+models
+data/raw
+results
+cache
+.git
