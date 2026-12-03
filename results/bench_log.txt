@@ -55,3 +55,6 @@ llama_kv_cache_iswa: using full-size SWA cache (ref: https://github.com/ggml-org
 [llama3.2-3b] 16 calls
 [llama3.2-3b] 1/16 2612.03912__introduction run0 ok=True quotes=4/4 87s
 [llama3.2-3b] 2/16 2612.03912__results run0 ok=True quotes=4/4 83s
+[llama3.2-3b] 3/16 2612.03912__discussion run0 ok=True quotes=6/6 155s
+[llama3.2-3b] 4/16 2611.38426__methods run0 ok=True quotes=7/8 211s
+[llama3.2-3b] 5/16 2611.38426__results run0 ok=True quotes=1/4 108s
