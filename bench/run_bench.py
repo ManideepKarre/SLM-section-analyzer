@@ -47,6 +47,7 @@ def main():
     ap.add_argument("--temperature", type=float, default=0.2)
     ap.add_argument("--no-constrained", action="store_true")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--outdir", default=str(ROOT / "results" / "raw"))
     ap.add_argument("--prompt", default="v3", choices=["v3", "v4"])
     ap.add_argument("--rules", action="store_true", help="merge the rule-based safety net")
     ap.add_argument("--two-step", action="store_true", help="checklist audit call before the review")
@@ -56,7 +57,7 @@ def main():
     items = load_set(Path(a.set))
     if a.items:
         items = [i for i in items if i["id"] in a.items]
-    outdir = ROOT / "results" / "raw"
+    outdir = Path(a.outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     host = {"platform": platform.platform(), "cpu_count": os.cpu_count(), "python": platform.python_version()}
 
