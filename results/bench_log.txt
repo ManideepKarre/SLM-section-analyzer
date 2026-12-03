@@ -1,18 +1,44 @@
 [qwen3-4b] 16 calls
-[qwen3-4b] 1/16 2612.03912__introduction run0 ok=True quotes=5/5 180s
-[qwen3-4b] 2/16 2612.03912__results run0 ok=True quotes=6/6 196s
-[qwen3-4b] 3/16 2612.03912__discussion run0 ok=True quotes=7/8 151s
-[qwen3-4b] 4/16 2611.38426__methods run0 ok=True quotes=10/10 348s
-[qwen3-4b] 5/16 2611.38426__results run0 ok=True quotes=5/5 188s
-[qwen3-4b] 6/16 2612.02805__introduction run0 ok=True quotes=6/7 156s
-[qwen3-4b] 7/16 2612.02805__methods run0 ok=True quotes=4/4 163s
-[qwen3-4b] 8/16 2611.35548__methods run0 ok=True quotes=7/8 224s
-[qwen3-4b] 9/16 2611.35548__results run0 ok=False quotes=None/None 252s
-[qwen3-4b] 10/16 2612.01930__data-and-setup run0 ok=True quotes=6/6 175s
-[qwen3-4b] 11/16 2612.01930__results run0 ok=False quotes=None/None 267s
-[qwen3-4b] 12/16 2612.01930__discussion-and-limitations run0 ok=True quotes=5/5 91s
-[qwen3-4b] 13/16 2612.03912__results__seeded run0 ok=True quotes=8/8 211s
-[qwen3-4b] 14/16 2611.35548__results__seeded run0 ok=False quotes=None/None 227s
-[qwen3-4b] 15/16 2612.01930__data-and-setup__seeded run0 ok=True quotes=6/6 144s
-[qwen3-4b] 16/16 2612.01930__discussion-and-limitations__seeded run0 ok=True quotes=5/5 93s
+[qwen3-4b] 1/16 2612.03912__introduction run0 ok=True quotes=4/5 162s
+[qwen3-4b] 2/16 2612.03912__results run0 ok=True quotes=5/5 172s
+[qwen3-4b] 3/16 2612.03912__discussion run0 ok=True quotes=6/6 155s
+[qwen3-4b] 4/16 2611.38426__methods run0 ok=True quotes=9/10 378s
+[qwen3-4b] 5/16 2611.38426__results run0 ok=True quotes=7/7 219s
+[qwen3-4b] 6/16 2612.02805__introduction run0 ok=True quotes=5/5 126s
+[qwen3-4b] 7/16 2612.02805__methods run0 ok=True quotes=4/5 170s
+[qwen3-4b] 8/16 2611.35548__methods run0 ok=True quotes=6/6 161s
+[qwen3-4b] 9/16 2611.35548__results run0 ok=True quotes=7/7 228s
+[qwen3-4b] 10/16 2612.01930__data-and-setup run0 ok=True quotes=6/6 149s
+[qwen3-4b] 11/16 2612.01930__results run0 ok=True quotes=5/5 252s
+[qwen3-4b] 12/16 2612.01930__discussion-and-limitations run0 ok=True quotes=5/5 125s
+[qwen3-4b] 13/16 2612.03912__results__seeded run0 ok=True quotes=5/6 133s
+[qwen3-4b] 14/16 2611.35548__results__seeded run0 ok=True quotes=7/7 194s
+[qwen3-4b] 15/16 2612.01930__data-and-setup__seeded run0 ok=True quotes=6/6 154s
+[qwen3-4b] 16/16 2612.01930__discussion-and-limitations__seeded run0 ok=True quotes=6/6 133s
 [phi4-mini] 16 calls
+[phi4-mini] 1/16 2612.03912__introduction run0 ok=True quotes=4/4 90s
+[phi4-mini] 2/16 2612.03912__results run0 ok=True quotes=4/4 82s
+[phi4-mini] 3/16 2612.03912__discussion run0 ok=True quotes=4/4 87s
+[qwen3-4b] nothing to do
+[phi4-mini] 13 calls
+[phi4-mini] 1/13 2611.38426__methods run0 ok=True quotes=2/5 183s
+[phi4-mini] 2/13 2611.38426__results run0 ok=True quotes=2/4 134s
+[phi4-mini] 3/13 2612.02805__introduction run0 ok=True quotes=3/4 104s
+[phi4-mini] 4/13 2612.02805__methods run0 ok=True quotes=3/5 150s
+[phi4-mini] 5/13 2611.35548__methods run0 ok=True quotes=3/4 115s
+[phi4-mini] 6/13 2611.35548__results run0 ok=True quotes=3/6 122s
+[phi4-mini] 7/13 2612.01930__data-and-setup run0 ok=True quotes=4/4 104s
+[phi4-mini] 8/13 2612.01930__results run0 ok=True quotes=2/4 152s
+[phi4-mini] 9/13 2612.01930__discussion-and-limitations run0 ok=True quotes=4/4 80s
+[phi4-mini] 10/13 2612.03912__results__seeded run0 ok=True quotes=4/4 81s
+[phi4-mini] 11/13 2611.35548__results__seeded run0 ok=True quotes=2/3 76s
+[phi4-mini] 12/13 2612.01930__data-and-setup__seeded run0 ok=True quotes=3/5 118s
+[phi4-mini] 13/13 2612.01930__discussion-and-limitations__seeded run0 ok=True quotes=4/6 123s
+llama_kv_cache_iswa: using full-size SWA cache (ref: https://github.com/ggml-org/llama.cpp/pull/13194#issuecomment-2868343055)
+[gemma3-4b] 16 calls
+[gemma3-4b] 1/16 2612.03912__introduction run0 ok=True quotes=5/6 191s
+[gemma3-4b] 2/16 2612.03912__results run0 ok=True quotes=8/8 172s
+[gemma3-4b] 3/16 2612.03912__discussion run0 ok=True quotes=6/6 186s
+[gemma3-4b] 4/16 2611.38426__methods run0 ok=True quotes=6/10 374s
+[gemma3-4b] 5/16 2611.38426__results run0 ok=True quotes=5/8 203s
+[gemma3-4b] 6/16 2612.02805__introduction run0 ok=True quotes=8/8 212s

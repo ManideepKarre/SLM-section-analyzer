@@ -1,4 +1,4 @@
-"""Quote verification: does each quote really appear in the input section?
+r"""Quote verification: does each quote really appear in the input section?
 
 Three outcomes per quote:
   exact      - the quote is a substring of the section after light normalisation
@@ -7,6 +7,10 @@ Three outcomes per quote:
   near_miss  - not exact, but a fuzzy match >= NEAR_MISS_THRESHOLD exists (the model
                changed a word or two). Counted as WRONG in the strict metric, but reported
                separately because it can be auto-repaired by snapping to the real span.
+  format_only - matches only after undoing formatting damage: LaTeX delimiters such as \( \) or $, and
+               backslash sequences that JSON turned into control characters (a model writing "\text" inside
+               a JSON string produces a TAB + "ext"). The words are right, the formatting is not. Reported
+               separately from exact and NOT counted in the strict metric.
   fabricated - nothing close exists in the section.
 """
 from __future__ import annotations
@@ -35,6 +39,20 @@ def normalize(text: str) -> str:
     return text.lower()
 
 
+_CTRL = {"\t": "\\t", "\x0c": "\\f", "\x08": "\\b", "\r": "\\r"}
+
+
+def latex_normalize(text: str) -> str:
+    """Normalisation that also forgives LaTeX/escaping differences (used only for the format_only class)."""
+    for k, v in _CTRL.items():
+        text = text.replace(k, v)
+    text = normalize(text)
+    text = re.sub(r"\\[()\[\]]|\$", "", text)          # \( \) \[ \] $
+    text = re.sub(r"\\(text|mathrm|mathbf|operatorname)\b", "", text)
+    text = re.sub(r"[\\{}]", "", text)                    # remaining backslashes and braces
+    return re.sub(r"\s+", "", text)
+
+
 def check_quote(quote: str, source: str, _norm_source: str | None = None) -> dict:
     """Return {'status', 'score', 'span'}; span is the best matching source substring for near misses."""
     ns = _norm_source if _norm_source is not None else normalize(source)
@@ -55,6 +73,9 @@ def check_quote(quote: str, source: str, _norm_source: str | None = None) -> dic
             pos = i + len(p)
         if ok:
             return {"status": "elided", "score": 95.0, "span": None}
+    lq = latex_normalize(quote)
+    if len(lq) >= MIN_QUOTE_CHARS and lq in latex_normalize(source):
+        return {"status": "format_only", "score": 99.0, "span": None}
     al = fuzz.partial_ratio_alignment(nq, ns)
     score = float(al.score) if al else 0.0
     span = ns[al.dest_start:al.dest_end] if al else None
@@ -65,7 +86,7 @@ def check_quote(quote: str, source: str, _norm_source: str | None = None) -> dic
 def verify_review(review: dict, source: str) -> dict:
     """Annotate every quote in a review dict and return summary counts."""
     ns = normalize(source)
-    counts = {"exact": 0, "elided": 0, "near_miss": 0, "fabricated": 0, "too_short": 0}
+    counts = {"exact": 0, "format_only": 0, "elided": 0, "near_miss": 0, "fabricated": 0, "too_short": 0}
     details = []
     for kind in ("strengths", "issues"):
         for i, item in enumerate(review.get(kind, []) or []):

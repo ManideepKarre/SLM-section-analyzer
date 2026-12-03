@@ -29,7 +29,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from slm_analyzer.quotes import normalize  # noqa: E402
+from slm_analyzer.quotes import normalize, verify_review  # noqa: E402
 
 SEED_KEYWORDS = {
     "overclaim": r"prove|conclusive|superior|every existing|all possible|overclaim|overstat|generali[sz]",
@@ -137,6 +137,11 @@ def cost_per_call(rec: dict, model_name: str, pricing: dict) -> dict:
 
 
 def score_model(name: str, recs: list[dict], items: dict, pricing: dict, baseline: dict | None) -> dict:
+    # Re-check every quote with the current checker so all models are scored by identical rules,
+    # whatever version of the checker was installed when the run happened.
+    for r in recs:
+        if r.get("ok") and r.get("review") and r["item_id"] in items:
+            r["quote_check"] = verify_review(r["review"], items[r["item_id"]]["text"])
     n = len(recs)
     ok = [r for r in recs if r.get("ok") and r.get("review")]
     parse = defaultdict(int)
@@ -210,7 +215,8 @@ def score_model(name: str, recs: list[dict], items: dict, pricing: dict, baselin
         "valid_pct": pct(len(ok), n), "first_try_parse": dict(parse),
         "fallback_used": sum(1 for r in ok if (r.get("meta") or {}).get("used_fallback")),
         "quotes_total": nq,
-        "quote_exact_pct": pct(qc_tot["exact"], nq), "quote_near_miss_pct": pct(qc_tot["near_miss"], nq),
+        "quote_exact_pct": pct(qc_tot["exact"], nq), "quote_format_only_pct": pct(qc_tot["format_only"], nq),
+        "quote_near_miss_pct": pct(qc_tot["near_miss"], nq),
         "quote_fabricated_pct": pct(qc_tot["fabricated"], nq),
         "quote_elided_or_short_pct": pct(qc_tot["elided"] + qc_tot["too_short"], nq),
         "quote_exact_after_repair_pct": pct(qc_rep["exact"], nq_rep) if nq_rep else None,
@@ -258,11 +264,11 @@ def main():
 
 def write_tables(results: list[dict], path: Path):
     L = ["## Quality and reliability", "",
-         "| Model | Calls | Valid JSON % | Quotes exact % | Near-miss % | Fabricated % | Exact after repair % | "
+         "| Model | Calls | Valid JSON % | Quotes exact % | Format-only % | Near-miss % | Fabricated % | Exact after repair % | "
          "Seeded flaws found % | ...as major % | Issues/review | Generic issues % |",
-         "|---|---|---|---|---|---|---|---|---|---|---|"]
+         "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in results:
-        L.append(f"| {r['model']} | {r['calls']} | {r['valid_pct']} | {r['quote_exact_pct']} | {r['quote_near_miss_pct']} "
+        L.append(f"| {r['model']} | {r['calls']} | {r['valid_pct']} | {r['quote_exact_pct']} | {r['quote_format_only_pct']} | {r['quote_near_miss_pct']} "
                  f"| {r['quote_fabricated_pct']} | {r['quote_exact_after_repair_pct']} | {r['seeded_recall_pct']} "
                  f"({r['seeded_flaws']}) | {r['seeded_major_pct']} | {r['issues_per_review']} | {r['generic_issue_pct']} |")
     L += ["", "## Consistency across repeated runs", "",

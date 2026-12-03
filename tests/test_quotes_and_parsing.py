@@ -61,3 +61,10 @@ def test_chunking_splits_long_text():
     text = "\n\n".join(["word " * 300] * 10)
     chunks = split_into_chunks(FakeBackend([]), text, 800)
     assert len(chunks) >= 3 and all(len(c) // 4 <= 800 for c in chunks)
+
+
+def test_format_only_latex_and_json_escape_damage():
+    src = r"Each drug enters through its kill rate \phi(c) and \frac{1}{3} of the dose."
+    assert check_quote(r"its kill rate \(\phi(c)\) and", src)["status"] == "format_only"
+    # "\frac" written inside JSON without escaping becomes form-feed + "rac"
+    assert check_quote("kill rate \\phi(c) and \x0crac{1}{3} of the dose", src)["status"] == "format_only"
