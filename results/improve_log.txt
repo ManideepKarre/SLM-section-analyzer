@@ -1,0 +1,2 @@
+[qwen3-4b] 16 calls
+[qwen3-4b] 1/16 2612.03912__introduction run0 ok=True quotes=4/5 221s
