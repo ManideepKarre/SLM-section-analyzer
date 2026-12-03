@@ -35,19 +35,25 @@ class SectionReview(BaseModel):
 # Hand-written JSON Schema (rather than SectionReview.model_json_schema()) because
 # OpenAI "strict" mode and llama.cpp's grammar converter both prefer a flat schema
 # without $defs, with additionalProperties=false and every key required.
+# Length limits (maxLength / maxItems) were added in prompt v3 after iteration v2 showed 3/16 outputs cut off at
+# the token limit because the model copied whole paragraphs as quotes. A quote cut at maxLength is still a
+# verbatim prefix of the source, so it stays "exact". llama-cpp-python's own JSON-schema->grammar converter
+# expands maxLength into a grammar too deeply nested to load, so for llama.cpp we use the hand-written GBNF
+# grammar REVIEW_GBNF below (same shape and limits, using GBNF {m,n} repetition).
+QUOTE_MAX = 300
 _STRENGTH = {
     "type": "object",
-    "properties": {"point": {"type": "string"}, "quote": {"type": "string"}},
+    "properties": {"point": {"type": "string", "maxLength": 300}, "quote": {"type": "string", "maxLength": QUOTE_MAX}},
     "required": ["point", "quote"],
     "additionalProperties": False,
 }
 _ISSUE = {
     "type": "object",
     "properties": {
-        "point": {"type": "string"},
+        "point": {"type": "string", "maxLength": 300},
         "severity": {"type": "string", "enum": ["major", "minor"]},
-        "quote": {"type": "string"},
-        "suggestion": {"type": "string"},
+        "quote": {"type": "string", "maxLength": QUOTE_MAX},
+        "suggestion": {"type": "string", "maxLength": 400},
     },
     "required": ["point", "severity", "quote", "suggestion"],
     "additionalProperties": False,
@@ -55,11 +61,38 @@ _ISSUE = {
 JSON_SCHEMA: dict = {
     "type": "object",
     "properties": {
-        "summary": {"type": "string"},
-        "strengths": {"type": "array", "items": _STRENGTH},
-        "issues": {"type": "array", "items": _ISSUE},
-        "suggested_improvements": {"type": "array", "items": {"type": "string"}},
+        "summary": {"type": "string", "maxLength": 800},
+        "strengths": {"type": "array", "items": _STRENGTH, "minItems": 1, "maxItems": 3},
+        "issues": {"type": "array", "items": _ISSUE, "minItems": 1, "maxItems": 5},
+        "suggested_improvements": {"type": "array", "items": {"type": "string", "maxLength": 300}, "minItems": 1,
+                                   "maxItems": 4},
     },
     "required": ["summary", "strengths", "issues", "suggested_improvements"],
     "additionalProperties": False,
 }
+
+
+def strip_limits(schema):
+    """Copy of a schema without length/count limits, for APIs whose strict mode rejects those keywords."""
+    if isinstance(schema, dict):
+        return {k: strip_limits(v) for k, v in schema.items() if k not in ("maxLength", "minLength", "maxItems", "minItems")}
+    if isinstance(schema, list):
+        return [strip_limits(x) for x in schema]
+    return schema
+
+
+# GBNF grammar equivalent to JSON_SCHEMA (with its limits) for llama.cpp.
+REVIEW_GBNF = r"""
+root ::= "{" ws "\"summary\"" ws ":" ws str800 "," ws "\"strengths\"" ws ":" ws strengths "," ws "\"issues\"" ws ":" ws issues "," ws "\"suggested_improvements\"" ws ":" ws imps ws "}"
+strengths ::= "[" ws strength (ws "," ws strength){0,2} ws "]"
+strength ::= "{" ws "\"point\"" ws ":" ws str300 "," ws "\"quote\"" ws ":" ws str300 ws "}"
+issues ::= "[" ws issue (ws "," ws issue){0,4} ws "]"
+issue ::= "{" ws "\"point\"" ws ":" ws str300 "," ws "\"severity\"" ws ":" ws sev "," ws "\"quote\"" ws ":" ws str300 "," ws "\"suggestion\"" ws ":" ws str400 ws "}"
+sev ::= "\"major\"" | "\"minor\""
+imps ::= "[" ws str300 (ws "," ws str300){0,3} ws "]"
+str300 ::= "\"" char{1,300} "\""
+str400 ::= "\"" char{1,400} "\""
+str800 ::= "\"" char{1,800} "\""
+char ::= [^"\\\x7F\x00-\x1F] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4})
+ws ::= [ \t\n]{0,10}
+"""

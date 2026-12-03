@@ -71,7 +71,7 @@ def split_into_chunks(backend: Backend, text: str, max_tokens: int) -> list[str]
 
 class SectionAnalyzer:
     def __init__(self, backend: Backend, *, constrained: bool = True, temperature: float = 0.2,
-                 max_tokens: int = 1200, chunk_tokens: int = 3000, repair_quotes: bool = False,
+                 max_tokens: int = 1600, chunk_tokens: int = 3000, repair_quotes: bool = False,
                  fallback: Backend | None = None, fallback_quote_threshold: float | None = None):
         self.backend = backend
         self.constrained = constrained
@@ -84,12 +84,12 @@ class SectionAnalyzer:
 
     # -- one model call -------------------------------------------------------------------------
     def _call(self, backend: Backend, title: str, section_name: str, text: str, seed: int,
-              constrained: bool) -> tuple[dict | None, dict]:
+              constrained: bool, max_tokens: int | None = None) -> tuple[dict | None, dict]:
         messages = [{"role": "system", "content": prompts.SYSTEM_PROMPT},
                     {"role": "user", "content": prompts.USER_TEMPLATE.format(title=title, section_name=section_name,
                                                                              text=text)}]
         r = backend.chat(messages, schema=JSON_SCHEMA if constrained else None, temperature=self.temperature,
-                         seed=seed, max_tokens=self.max_tokens)
+                         seed=seed, max_tokens=max_tokens or self.max_tokens)
         review, status, err = parse_review(r.text)
         info = {"backend": backend.name, "constrained": constrained, "prompt_tokens": r.prompt_tokens,
                 "completion_tokens": r.completion_tokens, "latency_s": round(r.latency_s, 2),
@@ -101,6 +101,12 @@ class SectionAnalyzer:
         attempts = []
         review, info = self._call(backend, title, section_name, text, seed, self.constrained)
         attempts.append(info)
+        if review is None and info.get("finish_reason") == "length":
+            # Output was cut off at the token limit: retry once with a 50% larger budget.
+            review, info = self._call(backend, title, section_name, text, seed, self.constrained,
+                                      max_tokens=int(self.max_tokens * 1.5))
+            info["retry_reason"] = "truncated"
+            attempts.append(info)
         if review is None and not self.constrained:
             # Fallback 1: same model, but force the JSON shape with grammar-constrained decoding.
             review, info = self._call(backend, title, section_name, text, seed, True)

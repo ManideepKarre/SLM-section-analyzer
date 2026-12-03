@@ -1,0 +1,50 @@
+[
+ {
+  "model": "qwen3-4b",
+  "calls": 16,
+  "items": 16,
+  "runs_per_item": 1.0,
+  "valid_pct": 81.2,
+  "first_try_parse": {
+   "ok": 13,
+   "invalid": 3
+  },
+  "fallback_used": 0,
+  "quotes_total": 83,
+  "quote_exact_pct": 96.4,
+  "quote_near_miss_pct": 2.4,
+  "quote_fabricated_pct": 0.0,
+  "quote_elided_or_short_pct": 1.2,
+  "quote_exact_after_repair_pct": 98.8,
+  "issues_per_review": 4.231,
+  "strengths_per_review": 2.154,
+  "major_issue_pct": 41.8,
+  "generic_issue_pct": 0.0,
+  "seeded_flaws": 6,
+  "seeded_recall_pct": 83.3,
+  "seeded_major_pct": 83.3,
+  "seeded_by_type": {
+   "overclaim": "2/2",
+   "no_variance": "1/2",
+   "data_exclusion": "1/1",
+   "causal_from_correlation": "1/1"
+  },
+  "consistency_issue_f1": null,
+  "consistency_summary_sim": null,
+  "consistency_issue_count_diff": null,
+  "consistency_pairs": 0,
+  "agreement": null,
+  "latency_mean_s": 191.53,
+  "latency_p50_s": 183.83,
+  "latency_p90_s": 259.37,
+  "prompt_tokens_mean": 1557.75,
+  "completion_tokens_mean": 925.5,
+  "gen_tokens_per_s": 4.941,
+  "cost_per_section_usd": {
+   "laptop_electricity_usd": 0.000855,
+   "cpu_server_usd": 0.007289,
+   "gpt4omini_equiv_usd": 0.000789
+  },
+  "model_key": "qwen3-4b"
+ }
+]

@@ -42,6 +42,7 @@ class LlamaCppBackend(Backend):
 
         self.name = name or Path(model_path).stem
         self.n_ctx = n_ctx
+        self._grammar = None
         self.llm = Llama(model_path=model_path, n_ctx=n_ctx, n_threads=n_threads or os.cpu_count(),
                          n_batch=512, chat_format=chat_format, verbose=False)
 
@@ -51,9 +52,17 @@ class LlamaCppBackend(Backend):
     def chat(self, messages, *, schema, temperature, seed, max_tokens):
         kwargs = {}
         if schema is not None:
-            # llama.cpp converts the JSON Schema into a GBNF grammar: tokens that would break the
-            # schema are masked out during sampling, so the output is always parseable JSON.
-            kwargs["response_format"] = {"type": "json_object", "schema": schema}
+            # Grammar-constrained decoding: tokens that would break the format are masked out during
+            # sampling, so the output always parses. The review schema uses a hand-written GBNF grammar
+            # (see schema.py); any other schema goes through llama-cpp-python's converter.
+            from .schema import JSON_SCHEMA, REVIEW_GBNF, strip_limits
+            if schema is JSON_SCHEMA:
+                if self._grammar is None:
+                    from llama_cpp import LlamaGrammar
+                    self._grammar = LlamaGrammar.from_string(REVIEW_GBNF, verbose=False)
+                kwargs["grammar"] = self._grammar
+            else:
+                kwargs["response_format"] = {"type": "json_object", "schema": strip_limits(schema)}
         t0 = time.perf_counter()
         r = self.llm.create_chat_completion(messages=messages, temperature=temperature, seed=seed,
                                             max_tokens=max_tokens, **kwargs)
@@ -105,6 +114,8 @@ class OpenAICompatBackend(Backend):
         body = {"model": self.model, "messages": messages, "temperature": temperature, "seed": seed,
                 "max_tokens": max_tokens}
         if schema is not None:
+            from .schema import strip_limits
+            schema = strip_limits(schema)
             body["response_format"] = {"type": "json_schema",
                                        "json_schema": {"name": "section_review", "strict": self.strict,
                                                        "schema": schema}}
