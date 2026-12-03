@@ -34,10 +34,14 @@ models:
     params_b: 7.6
     note: "Qwen2.5 7B Instruct, Q4_K_M (4.7 GB). Upper bound of what fits on a 16 GB laptop."
 
-  # --- Same models through Ollama (convenient on Windows/macOS). `ollama pull qwen3:4b` etc. ---
+  # --- Same models through Ollama (Windows/macOS, no compiling). Pull first, e.g. `ollama pull qwen3:1.7b`. ---
   ollama-qwen3-4b:
     backend: ollama
-    model: "qwen3:4b-instruct"
+    model: "qwen3:4b-instruct-2507-q4_K_M"   # 2.5 GB, same model and quantisation as the benchmark default
+  ollama-qwen3-1.7b:
+    backend: ollama
+    model: "qwen3:1.7b"                      # about 1.4 GB, for laptops with little free disk (weaker, see docs)
+    think: false
   ollama-phi4-mini:
     backend: ollama
     model: "phi4-mini"

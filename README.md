@@ -69,7 +69,8 @@ results are comparable:
 ollama pull hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M
 ```
 Then set `model: "hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M"` under `ollama-qwen3-4b` in
-`configs/models.yaml` and use `--model ollama-qwen3-4b` / `SLM_MODEL=ollama-qwen3-4b`.
+`configs/models.yaml` and use `--model ollama-qwen3-4b` / `SLM_MODEL=ollama-qwen3-4b`. For a laptop with little
+disk space, see **Demo (Windows laptop, Ollama, no compiling)** below.
 
 ## 4. Run the demo
 
@@ -85,6 +86,57 @@ curl -X POST localhost:8000/analyze -H "Content-Type: application/json" \
      -d '{"title":"...", "section_name":"Methods", "text":"..."}'
 ```
 On a 4-core CPU one section takes roughly 1.5-3 minutes with a 4B model.
+
+## Demo (Windows laptop, Ollama, no compiling)
+
+This path needs no C++ compiler and fits on a laptop with about **2 GB free disk**. It was written for Windows
+10/11 with PowerShell. Note: it could not be run end-to-end from the cloud build machine (ollama.com is not
+reachable there); the Ollama backend was checked with a mocked server and unit tests only.
+
+**Disk budget:** Python packages ≈ 60 MB, the repo ≈ 20 MB, the model 1.4 GB (Qwen3-1.7B) or 2.5 GB (Qwen3-4B).
+With ~2 GB free, use **Qwen3-1.7B**. It is the weaker model (78% exact quotes and 31% planted flaws found in
+the benchmark, against 95% and 62% for Qwen3-4B), so say so in the demo. If you can free ~1.5 GB more, use
+Qwen3-4B, the model the report recommends.
+
+1. **Check free space** (PowerShell): `Get-PSDrive C`. Look at the "Free" column.
+2. **Ollama.** It is already installed on your laptop. Make sure it runs: the llama icon is in the system tray,
+   or run `ollama --version`. If it isn't installed, get the Windows installer from https://ollama.com/download.
+   Optional: to store models on another drive, set a user environment variable `OLLAMA_MODELS=D:\ollama\models`
+   and restart Ollama.
+3. **Pull a model** (pick one):
+   ```powershell
+   ollama pull qwen3:1.7b                       # ~1.4 GB, fits in 2 GB free
+   ollama pull qwen3:4b-instruct-2507-q4_K_M    # ~2.5 GB, needs ~3 GB free, better quality
+   ```
+4. **Get the code.** Use `git clone https://github.com/ManideepKarre/SLM-section-analyzer.git`, or on GitHub
+   choose Code → Download ZIP and unzip it. Then `cd SLM-section-analyzer`.
+5. **Python environment** (Python 3.10+ from python.org; tick "Add python.exe to PATH" when installing):
+   ```powershell
+   python -m venv .venv
+   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass   # only if activation is blocked
+   .venv\Scripts\Activate.ps1
+   pip install --no-cache-dir -r requirements-demo.txt          # no compiling; --no-cache-dir saves disk
+   ```
+6. **Start the service** with the model you pulled:
+   ```powershell
+   $env:SLM_MODEL = "ollama-qwen3-1.7b"      # or "ollama-qwen3-4b"
+   uvicorn slm_analyzer.service:app --port 8000
+   ```
+   Open http://localhost:8000. Paste a section (for example `examples\sample_section.txt`), enter the title
+   and section name, and press Analyze. A review takes about 1–3 minutes on a laptop CPU. The page shows the
+   JSON with each quote marked as verified or not.
+7. **Command line** (second PowerShell window, venv activated):
+   ```powershell
+   python -m slm_analyzer.cli --model ollama-qwen3-1.7b --file examples\sample_section.txt `
+       --title "Language models don't add up identities" --section "Discussion and limitations"
+   ```
+8. **Clean up** afterwards if you need the space back: `ollama rm qwen3:1.7b`, then delete the folder.
+
+Troubleshooting:
+- `connection refused` on port 11434: Ollama isn't running. Start it from the Start menu or run `ollama serve`.
+- `model not found`: the name in step 6 must match the model you pulled in step 3.
+- Very slow first request: Ollama loads the model into RAM on the first call (10–30 s). Later calls are faster.
+- `KeyError` for SLM_MODEL: use a key from `configs/models.yaml` (`ollama-qwen3-1.7b` or `ollama-qwen3-4b`).
 
 ## 5. Reproduce the benchmark
 

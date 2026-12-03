@@ -74,10 +74,10 @@ class LlamaCppBackend(Backend):
 
 class OllamaBackend(Backend):
     def __init__(self, model: str, host: str = "http://localhost:11434", num_ctx: int = 8192,
-                 name: str | None = None):
+                 name: str | None = None, think: bool | None = None):
         import httpx
 
-        self.model, self.host, self.num_ctx = model, host.rstrip("/"), num_ctx
+        self.model, self.host, self.num_ctx, self.think = model, host.rstrip("/"), num_ctx, think
         self.name = name or f"ollama:{model}"
         self.client = httpx.Client(timeout=1800)
 
@@ -85,15 +85,21 @@ class OllamaBackend(Backend):
         body = {"model": self.model, "messages": messages, "stream": False,
                 "options": {"temperature": temperature, "seed": seed, "num_ctx": self.num_ctx,
                             "num_predict": max_tokens}}
+        if self.think is not None:
+            body["think"] = self.think  # Qwen3 hybrid models: false = answer directly, no hidden reasoning trace
         if schema is not None:
-            body["format"] = schema  # Ollama >= 0.5 supports JSON-schema constrained output
+            # Ollama >= 0.5 supports JSON-schema constrained output. Length limits are removed (same as for the
+            # OpenAI strict mode) because long maxLength values make grammar conversion slow or fail; max_tokens
+            # and the truncation retry still bound the output.
+            from .schema import strip_limits
+            body["format"] = strip_limits(schema)
         t0 = time.perf_counter()
         r = self.client.post(f"{self.host}/api/chat", json=body)
         r.raise_for_status()
         dt = time.perf_counter() - t0
         d = r.json()
         return ChatResult(d["message"]["content"], d.get("prompt_eval_count", 0), d.get("eval_count", 0), dt,
-                          {"done_reason": d.get("done_reason")})
+                          {"finish_reason": d.get("done_reason")})
 
 
 class OpenAICompatBackend(Backend):
