@@ -313,25 +313,25 @@
  },
  {
   "model": "qwen3-4b__unconstrained",
-  "calls": 6,
-  "items": 6,
+  "calls": 7,
+  "items": 7,
   "runs_per_item": 1.0,
   "valid_pct": 100.0,
   "first_try_parse": {
    "ok": 5,
-   "invalid": 1
+   "invalid": 2
   },
   "fallback_used": 0,
-  "quotes_total": 37,
-  "quote_exact_pct": 97.3,
-  "quote_format_only_pct": 2.7,
+  "quotes_total": 42,
+  "quote_exact_pct": 97.6,
+  "quote_format_only_pct": 2.4,
   "quote_near_miss_pct": 0.0,
   "quote_fabricated_pct": 0.0,
   "quote_elided_or_short_pct": 0.0,
-  "quote_exact_after_repair_pct": 97.3,
-  "issues_per_review": 3.667,
-  "strengths_per_review": 2.5,
-  "major_issue_pct": 45.5,
+  "quote_exact_after_repair_pct": 97.6,
+  "issues_per_review": 3.571,
+  "strengths_per_review": 2.429,
+  "major_issue_pct": 44.0,
   "generic_issue_pct": 0.0,
   "seeded_flaws": 0,
   "seeded_recall_pct": null,
@@ -342,20 +342,20 @@
   "consistency_issue_count_diff": null,
   "consistency_pairs": 0,
   "agreement": {
-   "baseline_issue_recall": 0.278,
-   "issue_precision_vs_baseline": 0.264,
-   "n_compared": 6
+   "baseline_issue_recall": 0.238,
+   "issue_precision_vs_baseline": 0.226,
+   "n_compared": 7
   },
-  "latency_mean_s": 202.377,
-  "latency_p50_s": 165.95,
-  "latency_p90_s": 320.03,
-  "prompt_tokens_mean": 2216,
-  "completion_tokens_mean": 1052.833,
-  "gen_tokens_per_s": 5.277,
+  "latency_mean_s": 217.627,
+  "latency_p50_s": 184.91,
+  "latency_p90_s": 318.01,
+  "prompt_tokens_mean": 2455.143,
+  "completion_tokens_mean": 1138.286,
+  "gen_tokens_per_s": 5.286,
   "cost_per_section_usd": {
-   "laptop_electricity_usd": 0.000904,
-   "cpu_server_usd": 0.007702,
-   "gpt4omini_equiv_usd": 0.000964
+   "laptop_electricity_usd": 0.000972,
+   "cpu_server_usd": 0.008282,
+   "gpt4omini_equiv_usd": 0.001051
   },
   "model_key": "qwen3-4b"
  }
