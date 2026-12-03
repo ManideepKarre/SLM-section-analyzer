@@ -122,6 +122,9 @@ class OpenAICompatBackend(Backend):
         t0 = time.perf_counter()
         for attempt in range(4):
             r = self.client.post(f"{self.base_url}/chat/completions", json=body)
+            if r.status_code == 429 and "insufficient_quota" in r.text:
+                # No credits left: retrying cannot help, so fail at once with the API's own message.
+                raise RuntimeError(f"API quota exhausted: {r.json().get('error', {}).get('message', r.text)[:300]}")
             if r.status_code in (429, 500, 502, 503) and attempt < 3:
                 time.sleep(2 ** attempt * 3)
                 continue
