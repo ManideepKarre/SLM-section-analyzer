@@ -3,7 +3,6 @@ __pycache__/
 *.pyc
 models/
 *.gguf
-results/raw/
 .env
 .pytest_cache/
 models
