@@ -35,7 +35,8 @@ def normalize(text: str) -> str:
     text = unicodedata.normalize("NFKC", text).translate(_TRANSLATE)
     text = re.sub(r"(\w)-\s*\n\s*(\w)", r"\1\2", text)  # de-hyphenate PDF line breaks
     text = re.sub(r"\s+", " ", text)
-    text = text.strip().strip('"').strip("'").strip()
+    text = text.replace('"', "'")  # models often swap " for ' to avoid JSON escaping; not a content change
+    text = text.strip().strip("'").strip()
     return text.lower()
 
 
@@ -46,7 +47,10 @@ def latex_normalize(text: str) -> str:
     """Normalisation that also forgives LaTeX/escaping differences (used only for the format_only class)."""
     for k, v in _CTRL.items():
         text = text.replace(k, v)
-    text = normalize(text)
+    for k, v in {"\\times": "\u00d7", "\\pm": "\u00b1", "\\leq": "\u2264", "\\geq": "\u2265",
+                 "\\approx": "\u2248", "\\%": "%"}.items():
+        text = text.replace(k, v)
+    text = normalize(text).rstrip(".,;: ")
     text = re.sub(r"\\[()\[\]]|\$", "", text)          # \( \) \[ \] $
     text = re.sub(r"\\(text|mathrm|mathbf|operatorname)\b", "", text)
     text = re.sub(r"[\\{}]", "", text)                    # remaining backslashes and braces
@@ -56,7 +60,7 @@ def latex_normalize(text: str) -> str:
 def check_quote(quote: str, source: str, _norm_source: str | None = None) -> dict:
     """Return {'status', 'score', 'span'}; span is the best matching source substring for near misses."""
     ns = _norm_source if _norm_source is not None else normalize(source)
-    nq = normalize(quote)
+    nq = normalize(quote).rstrip(".,;: ")  # a quote may add/drop the sentence-final full stop
     if len(nq) < MIN_QUOTE_CHARS:
         return {"status": "too_short", "score": 0.0, "span": None}
     if nq in ns:

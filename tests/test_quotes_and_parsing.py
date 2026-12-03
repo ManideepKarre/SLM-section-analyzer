@@ -68,3 +68,9 @@ def test_format_only_latex_and_json_escape_damage():
     assert check_quote(r"its kill rate \(\phi(c)\) and", src)["status"] == "format_only"
     # "\frac" written inside JSON without escaping becomes form-feed + "rac"
     assert check_quote("kill rate \\phi(c) and \x0crac{1}{3} of the dose", src)["status"] == "format_only"
+
+
+def test_quote_style_and_final_stop_are_not_content_changes():
+    src = 'Prior work documents an "alignment tax" in which training degrades them'
+    assert check_quote("Prior work documents an 'alignment tax' in which training degrades them.", src)["status"] == "exact"
+    assert check_quote(r"grid of L×L meters", r"a grid of L\times L meters")["status"] == "format_only"
