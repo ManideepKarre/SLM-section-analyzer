@@ -1,0 +1,25 @@
+{
+ "Tuning set (16 sections, 4 seeded) | v3 original prompt (run 0)": {
+  "calls": 16,
+  "valid": 16,
+  "planted_flaws": 8,
+  "found_pct": 62.5,
+  "found_major_pct": 62.5,
+  "found": 5,
+  "found_major": 5,
+  "quotes_exact_pct": 96.9,
+  "quotes_exact_or_format_pct": 97.9,
+  "n_quotes": 97,
+  "issues_per_review": 3.75,
+  "rule_issues_per_review": 0,
+  "major_per_review": 1.75,
+  "sec_per_section": 181.9,
+  "sec_median": 161.3
+ },
+ "Tuning set (16 sections, 4 seeded) | v4 prompt only (derived)": null,
+ "Tuning set (16 sections, 4 seeded) | v4 prompt + rules": null,
+ "Held-out set (6 sections, 3 seeded, built after v4 was frozen) | v3 original prompt": null,
+ "Held-out set (6 sections, 3 seeded, built after v4 was frozen) | v4 prompt only (derived)": null,
+ "Held-out set (6 sections, 3 seeded, built after v4 was frozen) | v4 prompt + rules": null,
+ "Held-out set (6 sections, 3 seeded, built after v4 was frozen) | v4 + rules + two-step": null
+}
