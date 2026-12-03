@@ -253,6 +253,8 @@ def main():
     pricing = yaml.safe_load((ROOT / "configs" / "models.yaml").read_text())["pricing"]
     files = sorted(Path(a.raw).glob("*.jsonl"))
     baseline = None
+    if a.baseline is None and (Path(a.raw) / "gpt-4o-mini.jsonl").exists():
+        a.baseline = "gpt-4o-mini"  # default: compare against the baseline whenever its outputs exist
     if a.baseline:
         bl = load_raw(Path(a.raw) / f"{a.baseline}.jsonl")
         baseline = {(r["item_id"], r["run"]): r for r in bl if r.get("ok")}
