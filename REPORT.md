@@ -1,0 +1,173 @@
+# Report: can a small open model on a CPU replace GPT-4o mini for section reviews?
+
+**Scope.** A service that reviews one research-paper section and returns JSON (summary, strengths, issues with
+severity, exact supporting quotes, suggested improvements). Six open models ran CPU-only through llama.cpp and
+were compared with Scivalon's baseline, OpenAI GPT-4o mini, on the same 16 sections (12 real arXiv sections and
+4 copies with planted flaws). Each model ran 2 times; Qwen3-4B ran 3 times; Qwen2.5-7B ran once. Everything below
+comes from stored outputs (`results/raw/`) and can be recomputed with `python bench/score.py --baseline gpt-4o-mini`.
+
+## 1. Answer to the central question
+
+> *Can an SLM cut cost by at least 80% while keeping quality reliable?*
+
+**Quality: yes, mostly. Cost: not in the setup tested.**
+
+- **Quality.** Qwen3-4B (4-bit, CPU) matches GPT-4o mini on quote accuracy (94.7% exact for both) and beats it
+  on consistency (issue overlap between runs 0.62 vs 0.45) and on the blind AI-judge mean (4.31 vs 3.84 out of 5;
+  more specific and more useful). It is worse on two things that matter. It raises more invalid issues (0.69 vs
+  0.25 per review, mostly claiming something is missing when the section has it), and it finds fewer planted
+  flaws (62.5% vs 75%). JSON validity is 100% for every model thanks to grammar-constrained decoding.
+- **Cost.** GPT-4o mini costs **$0.000586 per section** at list price (measured tokens). The 80% target is
+  ≤ $0.000117. Qwen3-4B takes 191 s per section on a 4-vCPU machine:
+  - **Laptop you already own** (electricity only, 35 W extra assumed, €0.396/kWh): $0.000854 per section,
+    **46% more expensive** than the API. Break-even for an 80% cut: ≤ 26 s per section.
+  - **Rented 4-vCPU server** (Hetzner CCX23, $0.137/h, 100% utilised): $0.0073 per section, **about 12× the
+    API cost**. Break-even: ≤ 3.1 s per section.
+  - The fastest small model (Qwen3-1.7B, 83 s) is 37% cheaper than the API on a laptop's electricity, but its
+    quality is clearly lower (78% exact quotes, judge 2.77/5).
+- **Why:** GPT-4o mini is very cheap per token and runs on batched GPUs. A 4B model on a CPU writes about 4.5
+  tokens per second, and a review is ~850 tokens. The cost case for local models is privacy, offline use and no
+  per-token bill, not price per review on CPU.
+
+**Recommendation.** Use Qwen3-4B-Instruct-2507 (Q4_K_M) where data must stay local, the hardware already
+exists and minutes per section are acceptable (overnight batches, privacy-sensitive manuscripts). Keep GPT-4o mini
+(or its Batch API, at half price) where cost per review is the main criterion. To actually reach −80%, the work
+must run on a GPU or on much faster hardware (see section 9).
+
+## 2. Setup
+
+| Item | Value |
+|---|---|
+| Hardware | Cloud container, 4 vCPU (Intel Xeon), no GPU, 16 GB RAM |
+| Runtime | llama.cpp via llama-cpp-python, GGUF Q4_K_M, grammar-constrained JSON (hand-written GBNF) |
+| Models | Qwen3-4B-Instruct-2507, Phi-4-mini, Gemma 3 4B, Llama 3.2 3B, Qwen3-1.7B, Qwen2.5-7B ([why](docs/MODEL_SELECTION.md)) |
+| Baseline | GPT-4o mini via the OpenAI API, same prompt, same JSON schema (strict mode) |
+| Data | 12 sections from 5 open-access arXiv papers (methods, results, discussion, introduction) + 4 seeded copies with 8 planted flaws |
+| Prompt | v3 (benchmark); v4 tested in the improvement round |
+| Sampling | temperature 0.2, seeds 0/1/2 per run (to measure consistency); the service itself defaults to temperature 0 |
+
+Metric definitions: [docs/METRICS.md](docs/METRICS.md).
+
+## 3. Results
+
+### Quality and reliability
+
+| Model | Valid JSON | Quotes exact | Fabricated quotes | Exact after repair | Planted flaws found | ...as major | Issues/review |
+|---|---|---|---|---|---|---|---|
+| **qwen3-4b** | 100% | **94.7%** | 1.1% | **98.2%** | 62.5% (24) | 58.3% | 3.7 |
+| gpt-4o-mini (baseline) | 100% | **94.7%** | 1.0% | 97.6% | **75.0%** (16) | **68.8%** | 3.5 |
+| gemma3-4b | 100% | 84.8% | 9.1% | 89.1% | **75.0%** (16) | 56.2% | 4.2 |
+| qwen2.5-7b (1 run) | 100% | 88.1% | 3.0% | 94.0% | 50.0% (8) | 50.0% | 2.6 |
+| phi4-mini | 100% | 83.6% | 5.0% | 92.1% | 56.2% (16) | 37.5% | 2.2 |
+| llama3.2-3b | 100% | 84.8% | 4.6% | 92.7% | 37.5% (16) | 18.8% | 3.7 |
+| qwen3-1.7b | 100% | 78.1% | 7.1% | 89.0% | 31.2% (16) | 25.0% | 2.7 |
+
+(n) = number of planted-flaw chances (flaws × runs). With so few, one flaw is 4–12 points: treat differences
+under ~25 points as noise.
+
+### Blind AI-judge scores (GPT-5 mini, 1–5, run 0, model names hidden)
+
+| Model | Correctness | Specificity | Usefulness | Coverage | Mean | Invalid issues / review |
+|---|---|---|---|---|---|---|
+| **qwen3-4b** | 4.38 | **4.81** | **4.75** | **3.31** | **4.31** | 0.69 |
+| gemma3-4b | 4.56 | 4.50 | 4.44 | 3.19 | 4.17 | 0.44 |
+| gpt-4o-mini | **4.69** | 3.94 | 4.06 | 2.69 | 3.84 | **0.25** |
+| phi4-mini | 4.38 | 3.75 | 3.69 | 2.50 | 3.58 | 0.38 |
+| llama3.2-3b | 3.75 | 2.88 | 3.25 | 2.31 | 3.05 | 1.13 |
+| qwen3-1.7b | 2.88 | 3.13 | 2.94 | 2.13 | 2.77 | 1.50 |
+
+Caveat: the judge is an OpenAI model, like the baseline (possible self-preference, which would favour the
+baseline), and it also likes longer, more detailed reviews (which favours Qwen3-4B). Treat it as one signal
+next to planted-flaw recall and the failure analysis.
+
+### Consistency across runs (different seeds, temperature 0.2)
+
+| Model | Issue overlap F1 | Summary similarity | Avg. difference in number of issues |
+|---|---|---|---|
+| **qwen3-4b** | **0.62** | 0.73 | **0.25** |
+| gpt-4o-mini | 0.45 | **0.77** | 0.44 |
+| gemma3-4b | 0.44 | 0.75 | 0.38 |
+| qwen3-1.7b | 0.41 | 0.71 | 0.44 |
+| phi4-mini | 0.37 | 0.55 | 0.31 |
+| llama3.2-3b | 0.35 | 0.67 | 0.81 |
+
+### Agreement with the baseline
+
+About a third of GPT-4o mini's issues are also raised by Qwen3-4B (0.34), and 28% of Qwen3-4B's issues are also
+in the baseline review. Low agreement doesn't mean either is wrong: both models find different, often valid,
+problems (see the judge's coverage scores, which are low for every model).
+
+### Speed and cost
+
+| Model | Mean s/section | p90 s | Output tokens | Output tok/s | Laptop $/1k sections | vs API | Server $/1k | vs API |
+|---|---|---|---|---|---|---|---|---|
+| gpt-4o-mini (API) | 7.6 | 8.3 | 564 | 75 | $0.586 (API) | – | – | – |
+| qwen3-1.7b | 83 | 101 | 618 | 7.5 | $0.371 | **−37%** | $3.16 | +440% |
+| phi4-mini | 107 | 145 | 450 | 4.3 | $0.480 | −18% | $4.09 | +598% |
+| llama3.2-3b | 108 | 149 | 572 | 5.4 | $0.481 | −18% | $4.10 | +600% |
+| qwen2.5-7b | 131 | 168 | 401 | 3.1 | $0.585 | 0% | $4.98 | +751% |
+| gemma3-4b | 189 | 226 | 794 | 4.2 | $0.843 | +44% | $7.18 | +1125% |
+| qwen3-4b | 191 | 249 | 850 | 4.5 | $0.854 | +46% | $7.27 | +1141% |
+
+Cost model and assumptions (full detail in `results/cost_analysis.md`):
+- **Scenario A, user's own device:** the hardware is already paid for, so the marginal cost is electricity:
+  time × 35 W extra (an estimate, not measured) × €0.396/kWh (German household average 2025) × 1.16 $/€.
+- **Scenario B, rented server:** Hetzner CCX23 (4 dedicated vCPU, 16 GB) at €0.1178/h = $0.137/h, assumed 100%
+  busy. Any idle time makes it more expensive. AWS c7i.xlarge would be $0.1785/h.
+- **API:** GPT-4o mini list price $0.15 / $0.60 per million input/output tokens, measured token counts. The
+  Batch API halves this, which makes the target harder still.
+- Excluded: hardware purchase, maintenance, engineering time.
+
+## 4. Improvement round (Qwen3-4B, no fine-tuning, CPU only)
+
+*Filled in when the runs finish (see `results/improve/comparison.md`).*
+
+## 5. Repeatability
+
+*Filled in when the 25× test finishes (see `results/repeatability/report.md`).*
+
+## 6. Long sections and fallbacks
+
+*Filled in when the tests finish (see `results/long_sections/report.md` and `results/fallback/report.md`).*
+
+## 7. Failure cases
+
+Summarised here; examples with section ids in [docs/FAILURE_CASES.md](docs/FAILURE_CASES.md).
+
+| Failure (brief) | Status |
+|---|---|
+| Invalid output | Fixed. Iteration 1 had 3/16 cut-off outputs; grammar length limits + truncation retry → 0 of 208 local calls invalid |
+| Generic comments | Mitigated for Qwen3-4B (judge specificity 4.8/5); common for Phi and Llama ("lacks clarity on X") |
+| Missed important content | Open. Loud overclaims are found 100% of the time; quiet method gaps ("single run", "tuned on the test set") mostly missed by every model, GPT-4o mini included |
+| Wrong "missing" claims | Open. Main gap to GPT-4o mini (0.69 vs 0.25 invalid issues per review) |
+| Lost context in long sections | See section 6 |
+| Made-up quotes | Mitigated. Every quote is verified; Qwen3-4B 1.1% fabricated; near-misses repaired (98.2% exact) |
+
+## 8. Limitations
+
+- **Small test set.** 16 sections from 5 papers (statistics, ML, epidemiology, imaging, LLM evaluation) plus a
+  6-section held-out set. Planted-flaw numbers rest on 8 + 6 flaws. Enough to see large differences, not small ones.
+- **Planted flaws are artificial.** They are single inserted sentences. Real flaws are usually subtler and
+  spread over several paragraphs.
+- **Automatic quality metrics.** No human expert rated the reviews. The judge is another LLM, with the biases
+  noted above.
+- **Benchmark hardware is a cloud container, not a laptop.** Speed on Mani's laptop will differ, and the 35 W
+  power figure is an estimate.
+- **Baseline at list price.** Batch or cached prompts would make GPT-4o mini cheaper still.
+- **Section splitting** was tuned on arXiv HTML. One economics paper produced no usable sections.
+- **Ollama path** (the Windows demo) was tested with a mocked server only.
+
+## 9. Next steps
+
+1. **Throughput before anything else.** Cost is the blocker. Options: batch several sections per model load
+   (llama.cpp parallel slots), a shorter output format (fewer tokens = proportionally cheaper), speculative
+   decoding with Qwen3-0.6B as draft model, or a cheap GPU (a T4-class card makes a 4B model ~10–20× faster).
+2. **Cascade.** Run the SLM first and send a section to GPT-4o mini only when the checks fail (quote accuracy,
+   rule findings without a matching model issue). The fallback hook already exists (`fallback_quote_threshold`).
+3. **Fine-tuning with a GPU** (LoRA on Qwen3-4B) with a few thousand expert or GPT-generated reviews. Target the
+   two measured weaknesses: wrong "missing" claims and quiet method gaps. Also teach shorter output, which
+   directly cuts CPU time.
+4. **"Missing" verification pass.** Before keeping an issue that says something is missing, search the section
+   for it (keywords or a small second call). This attacks the main quality gap.
+5. **Human review** of a sample of reviews by domain experts, to calibrate the automatic metrics.
+6. **Real-laptop run** of the Ollama demo path, measuring time and power with a meter.
