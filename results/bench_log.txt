@@ -77,3 +77,17 @@ llama_kv_cache_iswa: using full-size SWA cache (ref: https://github.com/ggml-org
 [qwen3-1.7b] 5/16 2611.38426__results run0 ok=True quotes=2/4 96s
 [qwen3-1.7b] 6/16 2612.02805__introduction run0 ok=True quotes=4/4 66s
 [qwen3-1.7b] 7/16 2612.02805__methods run0 ok=True quotes=4/5 101s
+[qwen3-1.7b] 8/16 2611.35548__methods run0 ok=True quotes=2/5 93s
+[qwen3-1.7b] 9/16 2611.35548__results run0 ok=True quotes=3/4 65s
+[qwen3-1.7b] 10/16 2612.01930__data-and-setup run0 ok=True quotes=3/4 64s
+[qwen3-1.7b] 11/16 2612.01930__results run0 ok=True quotes=3/5 94s
+[qwen3-1.7b] 12/16 2612.01930__discussion-and-limitations run0 ok=True quotes=5/5 76s
+[qwen3-1.7b] 13/16 2612.03912__results__seeded run0 ok=True quotes=3/5 98s
+[qwen3-1.7b] 14/16 2611.35548__results__seeded run0 ok=True quotes=5/5 82s
+[qwen3-1.7b] 15/16 2612.01930__data-and-setup__seeded run0 ok=True quotes=4/5 82s
+[qwen3-1.7b] 16/16 2612.01930__discussion-and-limitations__seeded run0 ok=True quotes=5/5 60s
+[qwen3-4b] 16 calls
+[qwen3-4b] 1/16 2612.03912__introduction run1 ok=True quotes=4/5 185s
+[qwen3-4b] 2/16 2612.03912__results run1 ok=True quotes=5/5 200s
+[qwen3-4b] 3/16 2612.03912__discussion run1 ok=True quotes=6/6 177s
+[qwen3-4b] 4/16 2611.38426__methods run1 ok=True quotes=10/10 407s
