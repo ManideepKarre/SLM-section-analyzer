@@ -74,3 +74,17 @@ def test_quote_style_and_final_stop_are_not_content_changes():
     src = 'Prior work documents an "alignment tax" in which training degrades them'
     assert check_quote("Prior work documents an 'alignment tax' in which training degrades them.", src)["status"] == "exact"
     assert check_quote(r"grid of L×L meters", r"a grid of L\times L meters")["status"] == "format_only"
+
+
+def test_rules_find_missing_conditions_and_merge_with_exact_quotes():
+    from slm_analyzer.rules import merge, run_rules
+    text = ("The powder was annealed in air. The film was dried at 80 °C for 2 h.\n\n"
+            "This clearly demonstrates that the coating is ready for commercial use.")
+    f = run_rules(text, "Methods")
+    rules = [x["rule"] for x in f]
+    assert rules.count("process_conditions") == 1 and "overclaim" in rules
+    review = {"summary": "s", "strengths": [], "suggested_improvements": [],
+              "issues": [{"point": "p", "severity": "minor", "quote": "The powder was annealed in air.", "suggestion": "x"}]}
+    review, stats = merge(review, f)
+    assert stats["upgraded"] == 1 and stats["added"] == 1
+    assert all(check_quote(i["quote"], text)["status"] == "exact" for i in review["issues"])

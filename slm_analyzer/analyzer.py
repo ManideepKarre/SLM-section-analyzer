@@ -72,7 +72,8 @@ def split_into_chunks(backend: Backend, text: str, max_tokens: int) -> list[str]
 class SectionAnalyzer:
     def __init__(self, backend: Backend, *, constrained: bool = True, temperature: float = 0.2,
                  max_tokens: int = 1600, chunk_tokens: int = 3000, repair_quotes: bool = False,
-                 fallback: Backend | None = None, fallback_quote_threshold: float | None = None):
+                 fallback: Backend | None = None, fallback_quote_threshold: float | None = None,
+                 prompt_version: str = "v3", rules: bool = False, two_step: bool = False):
         self.backend = backend
         self.constrained = constrained
         self.temperature = temperature
@@ -81,13 +82,19 @@ class SectionAnalyzer:
         self.repair_quotes = repair_quotes
         self.fallback = fallback
         self.fallback_quote_threshold = fallback_quote_threshold
+        self.prompt_version = prompt_version  # "v3" = original prompt, "v4" = checklists + severity rules
+        self.rules = rules                    # rule-based safety net merged into the review
+        self.two_step = two_step              # checklist audit call first, then the review
 
     # -- one model call -------------------------------------------------------------------------
     def _call(self, backend: Backend, title: str, section_name: str, text: str, seed: int,
               constrained: bool, max_tokens: int | None = None) -> tuple[dict | None, dict]:
-        messages = [{"role": "system", "content": prompts.SYSTEM_PROMPT},
-                    {"role": "user", "content": prompts.USER_TEMPLATE.format(title=title, section_name=section_name,
-                                                                             text=text)}]
+        system = prompts.system_prompt_v4(section_name) if self.prompt_version == "v4" else prompts.SYSTEM_PROMPT
+        user = prompts.USER_TEMPLATE.format(title=title, section_name=section_name, text=text)
+        if getattr(self, "_audit", None):
+            user += ("\n\nA first checklist pass flagged these possible problems (verify each against the text; keep "
+                     "only real ones, add others you find):\n" + self._audit)
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         r = backend.chat(messages, schema=JSON_SCHEMA if constrained else None, temperature=self.temperature,
                          seed=seed, max_tokens=max_tokens or self.max_tokens)
         review, status, err = parse_review(r.text)
@@ -122,6 +129,7 @@ class SectionAnalyzer:
         attempts: list[dict] = []
         partials = []
         for ch in chunks:
+            self._audit = self._checklist_audit(title, section_name, ch, seed, attempts) if self.two_step else None
             rv, att = self._call_with_retry(self.backend, title, section_name, ch, seed)
             attempts += att
             if rv is not None:
@@ -144,6 +152,11 @@ class SectionAnalyzer:
                 review, used_fallback = rv, True
                 qc = verify_review(review, text)
 
+        rule_stats = None
+        if review and self.rules:
+            from .rules import merge, run_rules
+            review, rule_stats = merge(review, run_rules(text, section_name))
+
         repaired = 0
         if review and self.repair_quotes:
             review, repaired = self._repair(review, text)
@@ -157,7 +170,9 @@ class SectionAnalyzer:
             "quote_check": qc,
             "quote_check_after_repair": qc_after,
             "meta": {
-                "model": self.backend.name, "prompt_version": prompts.PROMPT_VERSION,
+                "model": self.backend.name,
+                "prompt_version": self.prompt_version + ("+rules" if self.rules else "") + ("+2step" if self.two_step else ""),
+                "rule_stats": rule_stats,
                 "input_tokens_est": n_tokens, "n_chunks": len(chunks),
                 "prompt_tokens": sum(a["prompt_tokens"] for a in attempts),
                 "completion_tokens": sum(a["completion_tokens"] for a in attempts),
@@ -166,6 +181,28 @@ class SectionAnalyzer:
                 "attempts": attempts,
             },
         }
+
+    def _checklist_audit(self, title, section_name, text, seed, attempts) -> str | None:
+        """Two-step mode, step 1: ask the model which checklist items are missing/problematic."""
+        schema = {"type": "object", "properties": {"findings": {"type": "array", "items": {
+            "type": "object", "properties": {"item": {"type": "string"}, "status": {"type": "string",
+                                                                                   "enum": ["missing", "problem"]},
+                                             "quote": {"type": "string"}},
+            "required": ["item", "status", "quote"], "additionalProperties": False}}},
+            "required": ["findings"], "additionalProperties": False}
+        msgs = [{"role": "system", "content": prompts.CHECKLIST_STEP_SYSTEM + "\n\n" +
+                 prompts.SECTION_CHECKLISTS[prompts.section_type(section_name)]},
+                {"role": "user", "content": prompts.USER_TEMPLATE.format(title=title, section_name=section_name, text=text)}]
+        r = self.backend.chat(msgs, schema=schema, temperature=self.temperature, seed=seed, max_tokens=500)
+        attempts.append({"backend": self.backend.name, "constrained": True, "prompt_tokens": r.prompt_tokens,
+                         "completion_tokens": r.completion_tokens, "latency_s": round(r.latency_s, 2),
+                         "parse_status": "checklist_step", "error": None, "raw_output": None})
+        try:
+            f = json.loads(r.text)["findings"][:6]
+        except Exception:
+            return None
+        return "\n".join(f"- [{x['status']}] {x['item']}" + (f' (\"{x["quote"][:150]}\")' if x.get("quote") else "")
+                         for x in f) or None
 
     def _merge(self, partials, title, section_name, seed, attempts):
         """Deterministic merge of chunk reviews (quotes untouched) + one small call for the overall summary."""

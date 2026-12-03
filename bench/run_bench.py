@@ -47,6 +47,9 @@ def main():
     ap.add_argument("--temperature", type=float, default=0.2)
     ap.add_argument("--no-constrained", action="store_true")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--prompt", default="v3", choices=["v3", "v4"])
+    ap.add_argument("--rules", action="store_true", help="merge the rule-based safety net")
+    ap.add_argument("--two-step", action="store_true", help="checklist audit call before the review")
     a = ap.parse_args()
 
     cfg = load_models()
@@ -66,12 +69,14 @@ def main():
             continue
         backend = build_backend(cfg["models"][key])
         an = None if isinstance(backend, ReplayBackend) else SectionAnalyzer(
-            backend, constrained=not a.no_constrained, temperature=a.temperature, repair_quotes=True)
+            backend, constrained=not a.no_constrained, temperature=a.temperature, repair_quotes=True,
+            prompt_version=a.prompt, rules=a.rules, two_step=a.two_step)
         print(f"[{key}] {len(todo)} calls", flush=True)
         for n, (it, r) in enumerate(todo, 1):
             t0 = time.time()
             rec = {"model": key, "tag": a.tag, "item_id": it["id"], "run": r, "seed": r,
                    "temperature": a.temperature, "constrained": not a.no_constrained, "host": host,
+                   "prompt": a.prompt, "rules": a.rules, "two_step": a.two_step,
                    "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S")}
             try:
                 if an is None:  # replayed baseline outputs
