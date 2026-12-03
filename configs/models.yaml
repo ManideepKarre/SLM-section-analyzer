@@ -1,0 +1,75 @@
+# Model registry. Keys are used on the command line (--model / --models).
+# model_path is relative to the repo root; run `python scripts/download_models.py` to fetch the GGUF files.
+default_model: qwen3-4b
+
+models:
+  qwen3-4b:
+    backend: llama_cpp
+    model_path: models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
+    params_b: 4.0
+    note: "Qwen3 4B Instruct 2507, Q4_K_M (2.5 GB). Strong instruction following + JSON, 256K context."
+  phi4-mini:
+    backend: llama_cpp
+    model_path: models/Phi-4-mini-instruct-Q4_K_M.gguf
+    params_b: 3.8
+    note: "Microsoft Phi-4-mini-instruct, Q4_K_M (2.5 GB). Trained heavily on reasoning / academic-style data."
+  gemma3-4b:
+    backend: llama_cpp
+    model_path: models/gemma-3-4b-it-Q4_K_M.gguf
+    params_b: 4.0
+    note: "Google Gemma 3 4B instruct, Q4_K_M (2.5 GB). Different model family for diversity."
+  llama3.2-3b:
+    backend: llama_cpp
+    model_path: models/Llama-3.2-3B-Instruct-Q4_K_M.gguf
+    params_b: 3.2
+    note: "Meta Llama 3.2 3B Instruct, Q4_K_M (2.0 GB). Widely used small baseline."
+  qwen3-1.7b:
+    backend: llama_cpp
+    model_path: models/Qwen3-1.7B-Q4_K_M.gguf
+    params_b: 1.7
+    note: "Qwen3 1.7B, Q4_K_M (1.1 GB). Tests the low-cost end: how small can we go?"
+  qwen2.5-7b:
+    backend: llama_cpp
+    model_path: models/Qwen2.5-7B-Instruct-Q4_K_M.gguf
+    params_b: 7.6
+    note: "Qwen2.5 7B Instruct, Q4_K_M (4.7 GB). Upper bound of what fits on a 16 GB laptop."
+
+  # --- Same models through Ollama (convenient on Windows/macOS). `ollama pull qwen3:4b` etc. ---
+  ollama-qwen3-4b:
+    backend: ollama
+    model: "qwen3:4b-instruct"
+  ollama-phi4-mini:
+    backend: ollama
+    model: "phi4-mini"
+
+  # --- Baseline and other API models (need an API key in the environment) ---
+  gpt-4o-mini:
+    backend: openai
+    model: gpt-4o-mini
+    api_key_env: OPENAI_API_KEY
+  gemini-flash-lite:
+    backend: openai
+    model: gemini-2.5-flash-lite
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    api_key_env: GEMINI_API_KEY
+    strict_schema: false
+  # Scivalon's own recorded baseline outputs (JSONL: section_id, run, output, prompt_tokens, completion_tokens)
+  baseline-replay:
+    backend: replay
+    path: data/baseline/gpt-4o-mini.jsonl
+    name: gpt-4o-mini (provided)
+
+# --- Cost model -----------------------------------------------------------------------------------
+pricing:
+  # USD per 1M tokens, OpenAI standard tier, read from developers.openai.com/api/docs/pricing on 2026-12-03.
+  api:
+    gpt-4o-mini: {input: 0.15, output: 0.60}
+    gpt-4o-mini (provided): {input: 0.15, output: 0.60}
+    gpt-5-nano: {input: 0.05, output: 0.40}
+  local:
+    # Scenario A: laptop you already own -> marginal cost is electricity only.
+    laptop_extra_watts: 35          # ASSUMPTION: extra power draw of a laptop CPU under full load
+    electricity_eur_per_kwh: 0.396  # German household average 2025 (BDEW via Clean Energy Wire)
+    eur_to_usd: 1.16                # ASSUMPTION, update before final report
+    # Scenario B: rented CPU server running only this service (cost per hour of the whole machine).
+    cpu_server_usd_per_hour: 0.0    # filled in report from configs/pricing notes

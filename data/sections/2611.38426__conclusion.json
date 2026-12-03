@@ -1,0 +1,10 @@
+{
+ "id": "2611.38426__conclusion",
+ "paper_id": "2611.38426",
+ "paper_title": "Reinforcement Learning for Antibiotic Stewardship in a Simulated Hospital Ward with Coupled Within-Host and Transmission Dynamics",
+ "section_name": "Conclusion",
+ "text": "We presented a virtual hospital ward in which a reinforcement learning agent learns antibiotic prescribing from a multi-objective reward. The agent learns a severity-dependent, tiered prescribing pattern without a fixed severity-to-drug rule, and relative to random prescribing it lowers the ward-averaged resistant fraction while raising the model-defined cure rate. Among policies trained at different resistance penalties, the one at the highest penalty had a higher resistant fraction than the others. The multi-objective reward makes the training objective explicit, and the agent is not dominated by either rule-based baseline on the resistance and cure trade-off. We offer the framework as a simulation testbed for studying stewardship trade-offs. Calibration to real data and a genuinely multi-agent, heterogeneous extension are the clear next steps.",
+ "n_chars": 858,
+ "source_url": "https://arxiv.org/html/2611.38426",
+ "license_note": "arXiv open access; see the paper's arXiv page for its licence"
+}

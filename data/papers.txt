@@ -1,0 +1,7 @@
+# Open-access arXiv papers used for the first benchmark round (chosen Dec 3 2026 across 6 fields).
+2612.03912   # cs.CL  - preference optimization transfer to reasoning
+2611.38426   # q-bio  - RL for antibiotic stewardship
+2612.02805   # stat   - time-varying vaccine efficacy
+2611.35548   # med-ph - MouseSeg CT segmentation
+2611.38835   # econ   - entrepreneurial entry and business success
+2612.01930   # cs.CY  - language models don't add up identities

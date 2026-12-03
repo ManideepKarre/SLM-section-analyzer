@@ -1,0 +1,10 @@
+[project]
+name = "slm-section-analyzer"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["llama-cpp-python>=0.3", "pydantic>=2", "rapidfuzz>=3", "fastapi", "uvicorn", "httpx",
+  "pyyaml", "beautifulsoup4", "lxml", "scikit-learn", "huggingface_hub"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

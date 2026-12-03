@@ -1,0 +1,10 @@
+{
+ "id": "2611.35548__introduction",
+ "paper_id": "2611.35548",
+ "paper_title": "MouseSeg: Open Source 3D Mouse Organ and Tumor CT Segmentation in Under 10 Seconds Without GPUs",
+ "section_name": "Introduction",
+ "text": "Preclinical radiation biology, radiopharmaceutical dosimetry, and oncology studies depend on 3D contours of tumors and organs at risk in CT. Image guided small animal irradiators plan treatments on onboard cone beam CT, radiopharmaceutical therapy studies need organ masks for absorbed dose estimates, and xenograft studies track tumor growth by microCT volume. Manual contouring across serial microCT scans is slow and shows rater variability along soft tissue borders. Although human CT tools such as TotalSegmentator and MOOSE standardized clinical segmentation, preclinical workflows still depend on interactive vendor software, atlas registration, single site scripts, or GPU deep learning models. Published preclinical networks include AIMOS, nnU-Net thorax models, AutoMICE built on SwinUNETR, and the TumSeg 3D U-Net. In local CPU tests, their public weights reached 141 to 187 MB, an in house SwinUNETR tumor model reached 719 MB, and AutoMICE inference took up to 35.7 minutes on a laptop CPU. Models trained only on clean microCT scans often fail on noisy low dose cone beam CT with streak, ring, and cupping artifacts, clipped air backgrounds, or broken NIfTI headers. Separate organ and tumor models can also create overlapping contours inside healthy organs. An open preclinical CT tool modeled after MOOSE and TotalSegmentator should run without GPUs, tolerate cone beam noise, and prevent organ and tumor overlap. It should also remove imaging cradles for dose calculation and run identically in Python and local web browsers. The purpose of this study was to develop, distill, quantize, and validate such a 3D CT suite across 181 unseen scans.",
+ "n_chars": 1660,
+ "source_url": "https://arxiv.org/html/2611.35548",
+ "license_note": "arXiv open access; see the paper's arXiv page for its licence"
+}
