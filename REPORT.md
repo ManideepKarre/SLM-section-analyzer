@@ -120,7 +120,59 @@ Cost model and assumptions (full detail in `results/cost_analysis.md`):
 
 ## 4. Improvement round (Qwen3-4B, no fine-tuning, CPU only)
 
-*Filled in when the runs finish (see `results/improve/comparison.md`).*
+**Goal:** miss fewer important issues. **What changed** (all in the repo, switchable):
+1. **Prompt v4** (`slm_analyzer/prompts.py`): v3 plus a checklist picked by section type. Methods: temperatures,
+   times, amounts and ratios, sample size, controls, statistics, data splits. Results: uncertainty and error
+   bars, number of runs, overclaiming, figure references. Discussion and introduction have their own lists.
+2. **Severity rules:** missing information needed to reproduce = major; overclaiming = major; leakage or data
+   removal = major.
+3. **Rule-based safety net** (`slm_analyzer/rules.py`): regular expressions for overclaiming words, causal claims
+   next to correlation words, single run/seed, tuning on the test set, data removed for not fitting, process steps
+   without temperature or time, and result numbers without uncertainty. Findings are merged with an exact quote.
+   If the model already raised the sentence, its severity is upgraded; otherwise the finding is added as
+   `source: "rule"`.
+4. **Two-step mode** (optional): a short checklist call first, whose answers are passed into the review call.
+
+**Honesty protocol:** v4 and the rules were frozen (commit `27c16e7`) *before* the held-out set existed. The
+held-out set has 6 sections from 2 papers never used during development, with 6 planted flaws in new wording
+and of new types, including two *deletions* (a growth rate and a cooling rate removed from the methods). The
+rules were not changed afterwards. "v4 prompt only" is derived from the v4+rules runs by removing rule-added
+issues and undoing rule severity upgrades (exact, because rules run after the model and never change its text).
+
+| Set | Variant | Planted flaws found | ...as major | Quotes exact* | Issues/review | Major/review | s/section |
+|---|---|---|---|---|---|---|---|
+| Tuning (16 sections, run 0) | v3 (before) | 5/8 (62.5%) | 5/8 | 96.9% | 3.75 | 1.75 | 182 |
+| | v4 prompt only | 6/8 (75%) | 6/8 | 95.0% | 4.06 | 2.56 | 198 |
+| | **v4 + rules** | **8/8 (100%)** | **8/8** | 95.0% | 4.38 | 2.69 | 198 |
+| Held-out (6 sections, runs 0+1) | v3 (before) | 0/12 (0%) | 0/12 | 71.0% | 3.50 | 1.58 | 173 |
+| | v4 prompt only | 2/12 (17%) | 2/12 | 74.7% | 4.00 | 2.50 | 194 |
+| | v4 + rules | 2/12 (17%) | 2/12 | 74.7% | 4.33 | 2.67 | 194 |
+| | v4 + rules + two-step (run 0) | 2/6 (33%) | 2/6 | 77.8% | 4.33 | 2.67 | 265 |
+
+\* The model's own quotes before repair; rule quotes are excluded (exact by construction). Held-out quotes are
+lower for every variant because one paper is full of LaTeX chemistry notation.
+
+**What this shows:**
+- On the tuning set, everything looks solved (8/8). Most of the gain comes from the rules, and they were written
+  with that wording in view. **The tuning-set number is inflated by construction.**
+- On held-out text the gain is real but small: 0 → 2 of 12 planted flaws. Only "This improvement over ipTM was
+  highly significant" (no test reported) was found reliably, by the v4 prompt in both runs. The rules added
+  nothing: none of the new wordings matched their patterns. Two-step also found the deleted growth rate once, at
+  +37% time.
+- Still missed on held-out: the deleted cooling rate, "can be used in drug discovery without any further
+  experimental validation" (a deployment overclaim), a vague exclusion ("systems where the models disagreed
+  strongly ... were left out"), and a cutoff "fixed at the value that gave the best accuracy on the evaluation
+  systems" (tuning on the evaluation data).
+- v4 makes the model raise more issues and more majors (1.6 → 2.5 major per review). Not all are right. One
+  example: "melting temperature not specified" where the text says "above the melting point". The false-positive
+  rate wasn't measured by the judge for v4.
+- Cost: +12% time for v4 (longer prompt, slightly longer output), +53% for two-step.
+
+**Decision:** The service keeps v3 as the default, so it matches the benchmarked and repeatability-tested
+configuration. v4 + rules can be switched on with `SLM_PROMPT=v4 SLM_RULES=1` (CLI: `--prompt v4 --rules`).
+Recommendation: use v4 + rules when recall matters more than a few extra false alarms. The rule findings are
+cheap, exact, labelled `source: "rule"` and easy to filter. Prompting and regexes alone won't close the gap on
+quiet methodological flaws. That needs a stronger model or fine-tuning (section 9).
 
 ## 5. Repeatability
 
