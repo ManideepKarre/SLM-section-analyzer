@@ -70,10 +70,11 @@ def split_into_chunks(backend: Backend, text: str, max_tokens: int) -> list[str]
 
 
 class SectionAnalyzer:
-    def __init__(self, backend: Backend, *, constrained: bool = True, temperature: float = 0.2,
+    def __init__(self, backend: Backend, *, constrained: bool = True, temperature: float = 0.0,
                  max_tokens: int = 1600, chunk_tokens: int = 3000, repair_quotes: bool = False,
                  fallback: Backend | None = None, fallback_quote_threshold: float | None = None,
-                 prompt_version: str = "v3", rules: bool = False, two_step: bool = False):
+                 prompt_version: str = "v3", rules: bool = False, two_step: bool = False,
+                 cache=None):
         self.backend = backend
         self.constrained = constrained
         self.temperature = temperature
@@ -85,6 +86,17 @@ class SectionAnalyzer:
         self.prompt_version = prompt_version  # "v3" = original prompt, "v4" = checklists + severity rules
         self.rules = rules                    # rule-based safety net merged into the review
         self.two_step = two_step              # checklist audit call first, then the review
+        self.cache = cache                    # optional ResultCache: identical input -> identical saved review
+
+    def settings(self, seed: int) -> dict:
+        """Everything that changes the output; part of the cache key and recorded in meta."""
+        from .cache import model_identity
+        return {"model": model_identity(self.backend), "prompt_version": self.prompt_version, "rules": self.rules,
+                "two_step": self.two_step, "temperature": self.temperature, "seed": seed,
+                "constrained": self.constrained, "max_tokens": self.max_tokens, "chunk_tokens": self.chunk_tokens,
+                "repair_quotes": self.repair_quotes,
+                "fallback": model_identity(self.fallback) if self.fallback else None,
+                "fallback_quote_threshold": self.fallback_quote_threshold}
 
     # -- one model call -------------------------------------------------------------------------
     def _call(self, backend: Backend, title: str, section_name: str, text: str, seed: int,
@@ -123,6 +135,22 @@ class SectionAnalyzer:
     # -- public API -----------------------------------------------------------------------------
     def analyze(self, text: str, *, title: str = "Unknown", section_name: str = "Unknown",
                 seed: int = 0) -> dict[str, Any]:
+        if self.cache is None:
+            return self._analyze(text, title=title, section_name=section_name, seed=seed)
+        from .cache import cache_key
+        key = cache_key(text, title, section_name, self.settings(seed))
+        hit = self.cache.get(key)
+        if hit is not None:
+            hit["meta"]["cached"] = True
+            return hit
+        out = self._analyze(text, title=title, section_name=section_name, seed=seed)
+        out["meta"]["cache_key"] = key
+        if out["ok"]:
+            self.cache.put(key, out)
+        out["meta"]["cached"] = False
+        return out
+
+    def _analyze(self, text: str, *, title: str, section_name: str, seed: int) -> dict[str, Any]:
         n_tokens = estimate_tokens(self.backend, text)
         chunks = [text] if n_tokens <= self.chunk_tokens else split_into_chunks(self.backend, text,
                                                                                  self.chunk_tokens)
@@ -178,6 +206,7 @@ class SectionAnalyzer:
                 "completion_tokens": sum(a["completion_tokens"] for a in attempts),
                 "latency_s": round(sum(a["latency_s"] for a in attempts), 2),
                 "n_calls": len(attempts), "used_fallback": used_fallback, "quotes_repaired": repaired,
+                "settings": self.settings(seed), "cached": False,
                 "attempts": attempts,
             },
         }

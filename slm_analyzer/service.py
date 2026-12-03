@@ -1,5 +1,11 @@
 """HTTP service.  Run:  uvicorn slm_analyzer.service:app --port 8000
-Choose the model with env var SLM_MODEL (a key in configs/models.yaml)."""
+
+Deterministic by default: temperature 0 (greedy decoding), seed 0, fixed prompt version, one model file, and a
+result cache, so the same section always returns the identical review. Environment variables:
+  SLM_MODEL   key in configs/models.yaml (default: default_model)
+  SLM_PROMPT  prompt version, v3 or v4 (default v3)
+  SLM_RULES   1 = merge the rule-based safety net (default 0)
+  SLM_CACHE   directory for cached reviews (default "cache"); set to "off" to disable"""
 from __future__ import annotations
 
 import os
@@ -12,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from .analyzer import SectionAnalyzer
 from .backends import build_backend
+from .cache import ResultCache
 from .config import load_models
 
 app = FastAPI(title="SLM Section Analyzer", version="0.1.0")
@@ -24,7 +31,11 @@ def _analyzer() -> SectionAnalyzer:
     if "an" not in _state:
         cfg = load_models()
         key = os.environ.get("SLM_MODEL", cfg.get("default_model"))
-        _state["an"] = SectionAnalyzer(build_backend(cfg["models"][key]), repair_quotes=True)
+        cache_dir = os.environ.get("SLM_CACHE", "cache")
+        _state["an"] = SectionAnalyzer(
+            build_backend(cfg["models"][key]), repair_quotes=True, temperature=0.0,
+            prompt_version=os.environ.get("SLM_PROMPT", "v3"), rules=os.environ.get("SLM_RULES", "0") == "1",
+            cache=None if cache_dir.lower() == "off" else ResultCache(cache_dir))
         _state["model_key"] = key
     return _state["an"]
 

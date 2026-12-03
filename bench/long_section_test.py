@@ -48,7 +48,7 @@ def position_share(review: dict, text: str) -> list[float]:
 
 
 def main():
-    cfg = load_models()["qwen3-4b"]
+    cfg = load_models()["models"]["qwen3-4b"]
     be = LlamaCppBackend(model_path=cfg["model_path"], name="qwen3-4b", n_ctx=12288)
     OUT.mkdir(parents=True, exist_ok=True)
     runs_path = OUT / "runs.jsonl"

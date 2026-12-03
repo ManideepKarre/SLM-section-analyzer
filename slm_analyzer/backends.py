@@ -41,6 +41,7 @@ class LlamaCppBackend(Backend):
         from llama_cpp import Llama  # imported lazily so other backends work without it
 
         self.name = name or Path(model_path).stem
+        self.model_path = model_path
         self.n_ctx = n_ctx
         self._grammar = None
         self.llm = Llama(model_path=model_path, n_ctx=n_ctx, n_threads=n_threads or os.cpu_count(),
@@ -63,6 +64,10 @@ class LlamaCppBackend(Backend):
                 kwargs["grammar"] = self._grammar
             else:
                 kwargs["response_format"] = {"type": "json_object", "schema": strip_limits(schema)}
+        if temperature <= 0:
+            # Deterministic mode: clear the reused prompt cache so every call evaluates the full prompt from a
+            # clean state. Then the same input gives the same output no matter what was analysed before.
+            self.llm.reset()
         t0 = time.perf_counter()
         r = self.llm.create_chat_completion(messages=messages, temperature=temperature, seed=seed,
                                             max_tokens=max_tokens, **kwargs)

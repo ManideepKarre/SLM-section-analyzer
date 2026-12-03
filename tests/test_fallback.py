@@ -58,3 +58,26 @@ def test_good_output_never_calls_fallback():
     fb = GoodBackend()
     res = SectionAnalyzer(GoodBackend(), fallback=fb, fallback_quote_threshold=0.6).analyze(TEXT)
     assert res["ok"] and not res["meta"]["used_fallback"] and fb.calls == 0
+
+
+def test_cache_returns_identical_review(tmp_path):
+    from slm_analyzer.cache import ResultCache
+    b = GoodBackend()
+    an = SectionAnalyzer(b, cache=ResultCache(tmp_path))
+    first = an.analyze(TEXT, title="T", section_name="Methods")
+    second = an.analyze(TEXT, title="T", section_name="Methods")
+    assert b.calls == 1 and not first["meta"]["cached"] and second["meta"]["cached"]
+    assert second["review"] == first["review"]
+    # any change to the input or settings is a different key
+    an.analyze(TEXT, title="T", section_name="Results")
+    SectionAnalyzer(b, cache=ResultCache(tmp_path), temperature=0.2).analyze(TEXT, title="T", section_name="Methods")
+    assert b.calls == 3
+
+
+def test_failures_are_not_cached(tmp_path):
+    from slm_analyzer.cache import ResultCache
+    b = BrokenBackend("bad_schema")
+    an = SectionAnalyzer(b, cache=ResultCache(tmp_path))
+    an.analyze(TEXT)
+    an.analyze(TEXT)
+    assert b.calls == 2 and not list(tmp_path.glob("*.json"))

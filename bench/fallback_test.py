@@ -51,7 +51,7 @@ def main():
     if not a.no_model:
         from slm_analyzer.backends import build_backend
         from slm_analyzer.config import load_models
-        fb = build_backend(load_models()["qwen3-4b"])
+        fb = build_backend(load_models()["models"]["qwen3-4b"])
         s = json.loads((ROOT / "data/sections" / f"{SECTION}.json").read_text(encoding="utf-8"))
         L += [f"Section: `{SECTION}`. Primary model fails on purpose; fallback = real qwen3-4b.", "",
               "| Forced failure | Attempt trail (backend: parse status) | Fallback used | Final review valid | Final quotes exact | Time s |",
