@@ -117,3 +117,15 @@ llama_kv_cache_iswa: using full-size SWA cache (ref: https://github.com/ggml-org
 [phi4-mini] 11/16 2612.01930__results run1 ok=True quotes=4/4 107s
 [phi4-mini] 12/16 2612.01930__discussion-and-limitations run1 ok=True quotes=4/4 82s
 [phi4-mini] 13/16 2612.03912__results__seeded run1 ok=True quotes=3/4 92s
+[phi4-mini] 14/16 2611.35548__results__seeded run1 ok=True quotes=4/4 91s
+[phi4-mini] 15/16 2612.01930__data-and-setup__seeded run1 ok=True quotes=5/5 87s
+[phi4-mini] 16/16 2612.01930__discussion-and-limitations__seeded run1 ok=True quotes=4/4 88s
+llama_kv_cache_iswa: using full-size SWA cache (ref: https://github.com/ggml-org/llama.cpp/pull/13194#issuecomment-2868343055)
+[gemma3-4b] 16 calls
+[gemma3-4b] 1/16 2612.03912__introduction run1 ok=True quotes=6/6 158s
+[gemma3-4b] 2/16 2612.03912__results run1 ok=True quotes=6/7 157s
+[gemma3-4b] 3/16 2612.03912__discussion run1 ok=True quotes=5/6 166s
+[gemma3-4b] 4/16 2611.38426__methods run1 ok=True quotes=10/10 384s
+[gemma3-4b] 5/16 2611.38426__results run1 ok=True quotes=6/8 186s
+[gemma3-4b] 6/16 2612.02805__introduction run1 ok=True quotes=8/8 203s
+[gemma3-4b] 7/16 2612.02805__methods run1 ok=True quotes=5/7 208s
