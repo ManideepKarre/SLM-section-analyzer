@@ -89,14 +89,21 @@ def write_report(runs_path: Path):
     L = ["# Long-section test (qwen3-4b)", "",
          "Each section is above the 3,000-token chunk limit. One flaw was planted at the END of the last paragraph: "
          f"\"{PLANT[1]}\"", "",
-         "| Section | ~Tokens | Mode | Chunks | Valid | Quotes exact | Planted flaw found | Issue positions (0=start, 1=end) | Time s |",
-         "|---|---|---|---|---|---|---|---|---|"]
+         "| Section | ~Tokens | Mode | Chunks | Valid | Quotes exact | Exact or format-only | Planted flaw found | Issue positions (0=start, 1=end) | Time s |",
+         "|---|---|---|---|---|---|---|---|---|---|"]
     for r in R:
         m = r.get("meta", {})
         if not r.get("ok"):
-            L.append(f"| {r['section']} | {r['tokens']} | {r['mode']} | {m.get('n_chunks', '-')} | NO ({r.get('error', 'invalid output')[:80]}) | | | | {m.get('latency_s', '')} |")
+            L.append(f"| {r['section']} | {r['tokens']} | {r['mode']} | {m.get('n_chunks', '-')} | NO ({r.get('error', 'invalid output')[:80]}) | | | | | {m.get('latency_s', '')} |")
             continue
+        raw = json.loads(json.dumps(r["review"]))
+        for k in ("strengths", "issues"):
+            for it in raw[k]:
+                it["quote"] = it.get("quote_original", it["quote"])
+        s = json.loads((ROOT / "data/sections" / f"{r['section']}.json").read_text(encoding="utf-8"))
+        qc = verify_review(raw, plant(s["text"]))["counts"]
         L.append(f"| {r['section']} | {r['tokens']} | {r['mode']} | {m['n_chunks']} | yes | {r['quotes_exact']}/{r['quotes_total']} | "
+                 f"{qc['exact'] + qc['format_only']}/{r['quotes_total']} | "
                  f"{'yes' + (' (major)' if r['planted_major'] else ' (minor)') if r['planted_found'] else 'no'} | "
                  f"{r['issue_positions']} | {m['latency_s']} |")
     (OUT / "report.md").write_text("\n".join(L) + "\n", encoding="utf-8")

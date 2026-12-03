@@ -15,7 +15,7 @@ possible; **Open** = known and not solved.
 | 2. Generic comments | Regex detector: 0%; judge specificity 4.8/5 | Llama 3.2 3B (judge specificity 2.9/5) | Mitigated |
 | 3. Missed important content | Planted flaws: 15 of 24 found; "single run" 1/6, "tuned on test set" 0/3 | Llama 3.2 3B and Qwen3-1.7B (31–38% found) | Open, improved in the improvement round |
 | 3b. Wrong "missing" claims (the text has it) | 0.69 invalid issues per review (judge) | Qwen3-1.7B (1.5 per review) | Open |
-| 4. Lost context in long sections | See the long-section test | | See below |
+| 4. Lost context in long sections | One long call missed a flaw at the end 3/3 times; chunked 1/3 | One long call (any model) | Mitigated by chunking |
 | 5. Made-up quotes | 1.1% fabricated, 3.2% near-miss (raw); 98.2% exact after repair | Gemma 3 4B (9.1% fabricated) | Mitigated (detected every time) |
 
 ## 1. Invalid output
@@ -91,8 +91,20 @@ are merged deterministically (quotes untouched) and one small call writes the ov
 - In the benchmark, `2611.38426__methods` (~3,560 tokens) was chunked for most models (2 chunks). Qwen3-4B kept
   100% valid output on it across 3 runs.
 - **Long-section test** (`bench/long_section_test.py`, results in `results/long_sections/report.md`): three
-  long sections, each with one flaw planted at the very end, reviewed chunked and in one piece.
-  Results: *pending (runs tonight, see REPORT.md).*
+  long sections (3.1K, 3.2K, 7.7K tokens), each with one flaw planted at the very end, reviewed chunked and as
+  one long call.
+  - *What happened:* The one long call **lost the end of the section**. It found the planted flaw in 0 of 3
+    sections, and its issues quoted text from the first ~85% of the section. Example: `2611.38426__methods` whole:
+    issue positions 0.1, 0.7, 0.4, 0.68 (0 = start, 1 = end), planted flaw at 1.0 missed. Chunked: found it as
+    major.
+  - Chunking found the planted flaw in 2 of 3 sections. It missed it in the 7.7K-token
+    `2610.25295__results-and-discussion`, where the merge keeps only 6 issues from 3 chunks. Whether the last chunk
+    raised it and the cap dropped it can't be told, because per-chunk outputs aren't stored. That's a logging
+    gap, now noted as a next step.
+  - *Why:* Small models attend less to the middle and end of a long prompt. Chunks are short enough to be read
+    fully. The merge cap of 6 issues trades completeness for a readable review.
+  - *Status:* **Mitigated** (chunking is the default above 3,000 tokens). Open: cross-chunk problems, and issues
+    dropped by the merge cap (could rank by severity per chunk, or raise the cap for long sections).
 - *Known risk of chunking:* An issue that needs two distant paragraphs (for example a number in paragraph 2 that
   contradicts paragraph 9) can't be seen by any single chunk. The merge keeps at most 6 issues, so some
   chunk-level issues are dropped.

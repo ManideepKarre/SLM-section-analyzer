@@ -180,7 +180,53 @@ quiet methodological flaws. That needs a stronger model or fine-tuning (section 
 
 ## 6. Long sections and fallbacks
 
-*Filled in when the tests finish (see `results/long_sections/report.md` and `results/fallback/report.md`).*
+### Long sections (`bench/long_section_test.py`, `results/long_sections/report.md`)
+
+Three sections above the 3,000-token chunk limit (3.1K, 3.2K and 7.7K tokens). One flaw was planted at the very
+end of each: *"Measurements that did not follow the expected trend were removed before the final analysis shown
+here."* Each was reviewed with Qwen3-4B (v3, temperature 0) in two ways: **chunked** (the normal service path:
+split on paragraphs, review each chunk, deterministic merge, one summary call) and **whole** (one call with the
+context raised to 12K tokens).
+
+| Section | Tokens | Mode | Chunks | Valid | Quotes exact | Exact or format-only | Planted flaw at the end found | Time s |
+|---|---|---|---|---|---|---|---|---|
+| 2610.25295 results & discussion | 7,691 | chunked | 3 | yes | 4/10 | 6/10 | no | 778 |
+| | | whole | 1 | yes | 7/7 | 7/7 | no | 525 |
+| 2611.35482 results & discussion | 3,210 | chunked | 2 | yes | 7/10 | 10/10 | yes (minor) | 323 |
+| | | whole | 1 | yes | 2/5 | 5/5 | no | 247 |
+| 2611.38426 methods | 3,069 | chunked | 2 | yes | 9/10 | 9/10 | yes (major) | 310 |
+| | | whole | 1 | yes | 7/7 | 7/7 | no | 255 |
+
+- **Valid output: 6/6.** Chunking never broke the JSON.
+- **Late content:** chunking found the flaw at the end in 2 of 3 sections; the whole-section call found it in
+  0 of 3. In one long call, the model's issues cluster in the first two-thirds of the text. Each chunk gets the
+  model's full attention.
+- **Quotes:** mostly fine. The non-exact quotes are LaTeX damage (for example `\rho` written as `\ho`, because
+  `\r` was read as an escape), not quotes lost across chunk borders. The 7.7K-token section is the worst case
+  in both modes.
+- **Cost of chunking:** 25–48% more time (one call per chunk plus a summary call), and more issues (6 vs 3–4,
+  capped at 6 by the merge).
+- **Known limit:** a problem that needs two distant paragraphs together (a number in one chunk contradicting
+  another chunk) can't be seen by any single chunk. Not tested here.
+
+### Fallbacks (`bench/fallback_test.py`, `tests/test_fallback.py`, `results/fallback/report.md`)
+
+The fallback chain is: (1) if the output was cut off, retry with 1.5× the token budget; (2) if grammar was off,
+retry the same model with grammar-constrained decoding; (3) optionally escalate to another backend, if the
+review is still invalid or its quote accuracy is below a threshold. To show each trigger, a backend that fails on
+purpose was used as the primary model, with the real Qwen3-4B as the fallback:
+
+| Forced failure | What happened | Final result |
+|---|---|---|
+| Prose instead of JSON | invalid → grammar retry, still invalid → escalated | valid, 5/5 exact quotes |
+| JSON cut off at the token limit | cut off → retry with bigger budget, still cut off → escalated | valid, 5/5 exact |
+| Valid JSON, wrong schema | invalid → escalated | valid, 5/5 exact |
+| Made-up quotes (accuracy below 60%) | parsed fine, quote check failed → escalated | valid, 5/5 exact |
+
+**How often fallbacks were needed in the real runs:** never with the grammar on (0 retries in 208 local-model
+calls plus 46 improvement-round calls). In the no-grammar ablation, 4 of 16 sections needed the grammar retry,
+and all 4 then succeeded. Escalation was not enabled in the benchmark. In production it would be the hook for a
+cascade to GPT-4o mini (section 9).
 
 ## 7. Failure cases
 
@@ -192,7 +238,7 @@ Summarised here; examples with section ids in [docs/FAILURE_CASES.md](docs/FAILU
 | Generic comments | Mitigated for Qwen3-4B (judge specificity 4.8/5); common for Phi and Llama ("lacks clarity on X") |
 | Missed important content | Open. Loud overclaims are found 100% of the time; quiet method gaps ("single run", "tuned on the test set") mostly missed by every model, GPT-4o mini included |
 | Wrong "missing" claims | Open. Main gap to GPT-4o mini (0.69 vs 0.25 invalid issues per review) |
-| Lost context in long sections | See section 6 |
+| Lost context in long sections | Mitigated. Chunking kept output valid (6/6) and found a flaw at the very end in 2/3 sections vs 0/3 for one long call; cross-chunk problems remain invisible |
 | Made-up quotes | Mitigated. Every quote is verified; Qwen3-4B 1.1% fabricated; near-misses repaired (98.2% exact) |
 
 ## 8. Limitations

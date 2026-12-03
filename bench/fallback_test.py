@@ -70,8 +70,8 @@ def main():
                 print(L[-1], flush=True)
     L += ["", "## How often fallbacks were needed in the real benchmark", ""] + benchmark_usage()
     L += ["", "Fallback 1 = retry the same model with grammar-constrained decoding. Fallback 2 = escalate the section "
-          "to another backend (not enabled in the benchmark runs, so it is 0 by design; the grammar makes invalid "
-          "output impossible for local models)."]
+          "to another backend (not enabled in the benchmark runs, so it is 0 by design). With the grammar on, the only remaining "
+          "way to get invalid output is a cut-off answer, which has its own retry."]
     (out / "report.md").write_text("\n".join(L) + "\n", encoding="utf-8")
     print("\n".join(L))
 
