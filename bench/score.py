@@ -298,6 +298,21 @@ def write_tables(results: list[dict], path: Path):
         c = ", ".join(f"{k}={v:.6f}" for k, v in r["cost_per_section_usd"].items())
         L.append(f"| {r['model']} | {r['latency_mean_s']} | {r['latency_p50_s']} | {r['latency_p90_s']} | "
                  f"{r['prompt_tokens_mean']} | {r['completion_tokens_mean']} | {r['gen_tokens_per_s']} | {c} |")
+    jdir = ROOT / "results" / "judge"
+    for jf in sorted(jdir.glob("*.jsonl")) if jdir.exists() else []:
+        recs = [json.loads(l) for l in jf.read_text(encoding="utf-8").splitlines() if l.strip()]
+        by = defaultdict(list)
+        for r in recs:
+            by[r["model"]].append(r)
+        L += ["", f"## Blind judge scores ({jf.stem}, 1-5, run 0)", "",
+              "| Model | n | Correctness | Specificity | Usefulness | Coverage | Mean | Invalid issues / review |",
+              "|---|---|---|---|---|---|---|---|"]
+        rows = []
+        for m, rs in by.items():
+            dims = [mean([r[k] for r in rs]) for k in ("correctness", "specificity", "usefulness", "coverage")]
+            rows.append((m, len(rs), *dims, round(st.mean(dims), 2), mean([r["invalid_issues"] for r in rs])))
+        for row in sorted(rows, key=lambda x: -x[6]):
+            L.append("| " + " | ".join(str(x) for x in row) + " |")
     path.write_text("\n".join(L) + "\n", encoding="utf-8")
 
 
