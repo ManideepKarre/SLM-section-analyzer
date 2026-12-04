@@ -9,6 +9,11 @@ paper. It uses a **small AI model that runs on an ordinary computer**, with no g
 per-use fee. We compared it with what Scivalon uses today, OpenAI's **GPT-4o mini**, on the same 16 paper
 sections.
 
+## Demo
+
+**Video (unlisted): https://youtu.be/yCeP_gcrEzU.** It shows the program running on an ordinary Windows laptop with
+the small model (Qwen3-4B), offline. There, one short section took about 1.5 minutes.
+
 ## The question
 
 Can a small model on a normal computer cut the cost of these reviews by at least 80% and still be reliable?

@@ -11,6 +11,14 @@ quality, quote accuracy, consistency, latency and cost.
 > [REPORT.md](REPORT.md) for the full analysis, [docs/GLOSSARY.md](docs/GLOSSARY.md) for terms, and
 > [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md), the project journal, where every step, failure and decision is logged.
 
+## Demo
+
+**Video (unlisted): https://youtu.be/yCeP_gcrEzU**
+
+The service running on a Windows laptop through Ollama with `qwen3:4b-instruct-2507-q4_K_M`, offline and with no
+API bill. On that laptop one short section took about 1.5 minutes. To run it yourself, see
+[Run the demo on a Windows laptop](#run-the-demo-on-a-windows-laptop-ollama-no-compiling).
+
 ### Default settings of the service
 
 | Setting | Default | Why |
@@ -117,10 +125,12 @@ curl -X POST localhost:8000/analyze -H "Content-Type: application/json" \
 ```
 On a 4-core CPU one section takes roughly 1.5-3 minutes with a 4B model.
 
-## Demo (Windows laptop, Ollama, no compiling)
+## Run the demo on a Windows laptop (Ollama, no compiling)
 
 This path needs no C++ compiler and fits on a laptop with about **2 GB free disk**. It was written for Windows
-10/11 with PowerShell. Note: it could not be run end-to-end from the cloud build machine (ollama.com is not
+10/11 with PowerShell and has been run end to end on Mani's Windows laptop with `qwen3:4b-instruct-2507-q4_K_M`
+(about 1.5 minutes per short section; see the [demo video](https://youtu.be/yCeP_gcrEzU) and journal entry 30).
+Before that, it could not be run end-to-end from the cloud build machine (ollama.com is not
 reachable there); the Ollama backend was checked with a mocked server and unit tests only.
 
 **Disk budget:** Python packages ≈ 60 MB, the repo ≈ 20 MB, the model 1.4 GB (Qwen3-1.7B) or 2.5 GB (Qwen3-4B).

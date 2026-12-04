@@ -61,17 +61,19 @@ Accept one section of a research paper and return structured feedback with five 
 - [x] Documented failure cases, limitations and next steps (docs/FAILURE\_CASES.md, REPORT.md sections 7–9)
 - [x] Handover package: setup instructions, Windows/Ollama demo guide, deployment guide (README)
 - [x] Experiment log (EXPERIMENT\_LOG.md, exported from this journal)
-- [ ] Short live demo on Mani's Windows laptop (open: Mani sends the laptop result and demo link)
+- [x] Short live demo on Mani's Windows laptop: laptop run (Entry 30) and [demo video](https://youtu.be/yCeP_gcrEzU) (Entry 31)
 
 
 ## 3. Step-by-step log
 
-29 steps logged from the kickoff call (Wed Dec 2) to the final polish (Fri Dec 4). Every step has a row in the summary table (newest first) and a full entry below it. The two entries both numbered 19 are now 19a and 19b, so that entries 30 and 31 (Mani's laptop result and demo link) keep their planned numbers.
+31 steps logged from the kickoff call (Wed Dec 2) to the demo recording (Fri Dec 4). Every step has a row in the summary table (newest first) and a full entry below it. The two entries both numbered 19 are 19a and 19b, so that entries 30 and 31 (Mani's laptop result and demo link) kept their planned numbers.
 
 ### Summary (newest first)
 
 | # | Date (Berlin) | Step | Result |
 | --- | --- | --- | --- |
+| 31 | Dec 4 | Recorded the demo video (unlisted on YouTube); linked from README and SUMMARY | Done; last open deliverable closed |
+| 30 | Dec 4, ~11:10 | Live run on Mani's Windows laptop: Ollama + qwen3:4b-instruct-2507-q4\_K\_M | Success: about 1.5 min per section; Ollama path tested end to end |
 | 29 | Dec 4, ~12:30 | Final polish: SUMMARY, GLOSSARY, chart, system diagram, default settings, how to read results | Done and pushed |
 | 28 | Dec 4, ~02:00 | Repeatability 25/25 (10/10 long) without cache; chemistry: Qwen quotes 71.8% vs GPT-4o mini 92.7% | Success; chemistry shows a real gap |
 | 27 | Dec 3, ~23:20 | Long-section + fallback results; deployment guide; chemistry sections; GPT-4o mini chem runs | Success; Qwen chem + repeatability running |
@@ -380,6 +382,21 @@ pdftotext -layout "brief.pdf" -
 - **The 96.9% question:** it was not an old pre-fix figure. It was v3 run 0 only (16 reviews), recomputed with the final checker, while section 3 reports all 3 runs (94.7%). To avoid two numbers for the same thing, the improvement table now shows v3 over all 3 runs (15/24 flaws, 94.7% exact), with a note that run 0 alone also found 5/8.
 - **New:** SUMMARY.md (one page, plain English, 5 key numbers), docs/GLOSSARY.md (20 terms), cost-vs-quality chart (docs/img/cost\_vs\_quality.png from bench/make\_chart.py; label positions fixed after looking at the rendered image), mermaid system diagram in REPORT.md, a "How to read the results" section in the README, and links to EXPERIMENT\_LOG.md wherever the journal is mentioned.
 
+#### Entry 30. Live run on Mani's Windows laptop (Dec 4, ~11:10 Berlin)
+
+- **What:** Ran the service on Mani's own Windows laptop through Ollama with `qwen3:4b-instruct-2507-q4_K_M` (the recommended model, ~2.5 GB, not the 1.7B fallback), following the README demo guide.
+- **Why:** The Ollama path had only been checked with a mocked server, because ollama.com is blocked on the build machine (Entry 24). The brief also asks for a live demo on a laptop.
+- **Result (with numbers):** It worked. One section took about 1.5 minutes: three reviews took 90 s, 70 s and 90 s (Ollama server log). The laptop wrote about 10–11 tokens/s, roughly twice the 4.5 tokens/s of the 4-vCPU benchmark machine. These were short sections (~750–820 prompt tokens), so the time is not directly comparable with the benchmark's 191 s.
+- **Success / fail:** Success. The Ollama backend is now tested end to end on a real laptop. The truncation retry was not triggered in these runs, so it is still untested on Ollama.
+- **Lesson / what to improve:** The cost table still uses the benchmark machine's 191 s. Running the 16 benchmark sections on the laptop would show whether its faster CPU changes the cost picture.
+
+#### Entry 31. Demo video recorded (Dec 4)
+
+- **What:** Recorded a short demo of the service and uploaded it to YouTube as unlisted: [demo video](https://youtu.be/yCeP_gcrEzU).
+- **Why:** The brief asks for a short live demo. A video lets reviewers see it working without installing anything.
+- **Result:** Linked under a "Demo" heading in the README and in SUMMARY.md. The last open deliverable in section 1 is ticked.
+- **Success / fail:** Success.
+
 #### Template for new entries
 
 - **What:**
@@ -450,7 +467,7 @@ Plain-language definitions of every term this project uses. New terms get added 
 | Dec 3, ~22:30 (E27) | Can't tell if the 7.7K-token section's end flaw was lost in the merge | Per-chunk outputs were not stored | Written down as a logging gap | Open | Store intermediate outputs, not just the final answer |
 | Dec 3, ~22:30 (E27) | The fallback report said invalid output was "impossible" with the grammar | Overstatement: a cut-off answer is still possible | Corrected the wording; the cut-off case has its own retry | Yes | Say exactly what a safeguard guarantees |
 | Dec 3, ~20:45 (E26) | Improvement round: small gain on new text. Held-out 0/12 → 2/12, while the tuning set went 5/8 → 8/8 | The rules and checklist fit the wording of the tuning flaws (overfitting). New wording and deleted values were missed | Reported both numbers; the held-out one is the one to quote. v4 + rules stays opt-in, v3 stays the default | Open | Freeze the method before building the test set; trust held-out numbers |
-| Dec 3, ~19:20 (E24) | Ollama backend: the truncation retry never fired | It did not pass finish\_reason; it also sent risky schema length limits | Fixed both and added think: false for Qwen3. Checked with a mocked server only, because ollama.com is blocked on the build machine | Partly (not tested end to end) | Test every backend path, not just the main one |
+| Dec 3, ~19:20 (E24) | Ollama backend: the truncation retry never fired | It did not pass finish\_reason; it also sent risky schema length limits | Fixed both and added think: false for Qwen3. Checked with a mocked server only, because ollama.com is blocked on the build machine | Partly: backend tested end to end on Mani's laptop (E30); the truncation retry itself not yet triggered there | Test every backend path, not just the main one |
 | Dec 3, ~19:20 (E24) | The new long-section and fallback scripts read the model registry with the wrong key | Coding slip | Caught by reading the code before the runs | Yes | Read new scripts before long runs start |
 | Dec 3, ~18:50 (E22) | The temperature rule doesn't recognise °C written in LaTeX (^{\\circ}\\mathrm{C}) | Rule written for plain text | Deliberately not fixed, so the held-out result stays honest | Open | Note a problem rather than quietly fixing it on test data |
 | Dec 3, ~16:30 (E19b) | The rest of results/bench\_log.txt went to a deleted file | A git checkout during a merge replaced the log file the running benchmark was writing to | No results lost: every result is saved separately in results/raw | Yes (no data lost) | Never touch files a running process writes to |
@@ -479,7 +496,7 @@ Plain-language definitions of every term this project uses. New terms get added 
 | Too slow on CPU | 4-bit models, measure time | Happened: 191 s per section for Qwen3-4B. This is the main reason the cost target is not met |
 | Baseline data arrives late | Start with open-access papers | Happened: never arrived. We ran the baseline ourselves |
 | Unfair comparison | Same prompt, papers, settings | Kept, with one stated difference: GPT-4o mini didn't get the length limits, because OpenAI's strict mode rejects them |
-| Tight time (2 days) | Smallest working version first | All deliverables done by Fri Dec 4 midday; only the live laptop demo remains |
+| Tight time (2 days) | Smallest working version first | All deliverables done on Fri Dec 4, including the live laptop run (E30) and the demo video (E31) |
 | Deadline vs working hours | Treat Friday night as the finish line | On track |
 
 ### Where we can improve
@@ -535,6 +552,7 @@ To reach −80% on a laptop a review would need to take at most 26 s; on the ser
 - **Long sections:** a flaw planted at the end was found 2/3 times with chunking vs 0/3 in one long call.
 - **Fallback:** 4/4 forced failures recovered; 0 fallbacks needed in real runs with the grammar on.
 - **Chemistry/materials (3 sections):** exact quotes 71.8% for Qwen3-4B vs 92.7% for GPT-4o mini.
+- **Windows laptop (Ollama, Qwen3-4B-Instruct-2507 Q4\_K\_M):** works end to end; about 1.5 minutes per short section (3 reviews), writing ~10–11 tokens/s vs 4.5 on the benchmark machine. Not run on the 16 benchmark sections, so the cost table above still uses 191 s. [Demo video](https://youtu.be/yCeP_gcrEzU).
 
 How each number is measured: docs/METRICS.md and REPORT.md in the repo.
 
