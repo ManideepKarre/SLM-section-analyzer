@@ -72,6 +72,7 @@ Six steps logged so far, all planning and setup. Nothing has been built or bench
 
 | # | Date (Berlin) | Step | Result |
 | --- | --- | --- | --- |
+| 29 | Dec 4, ~12:30 | Final polish: SUMMARY, GLOSSARY, chart, system diagram, default settings, how to read results | Done and pushed |
 | 28 | Dec 4, ~02:00 | Repeatability 25/25 (10/10 long) without cache; chemistry: Qwen quotes 71.8% vs GPT-4o mini 92.7% | Success; chemistry shows a real gap |
 | 27 | Dec 3, ~23:20 | Long-section + fallback results; deployment guide; chemistry sections; GPT-4o mini chem runs | Success; Qwen chem + repeatability running |
 | 26 | Dec 3, ~20:45 | Improvement round, run 0: tuning 5/8 -> 8/8 planted flaws; held-out 0/6 -> 1/6 | Partial success: does not generalise well |
@@ -371,6 +372,13 @@ pdftotext -layout "brief.pdf" -
 - **Chemistry (3 sections, 2 runs each):** GPT-4o mini 92.7% exact quotes, 100% after repair, 9.8 s per section; Qwen3-4B 71.8% exact, 84.6% after repair, 7.7% fabricated (one paper title used as a quote), 203 s. Cause: Qwen rewrites chemical notation (ΔE\_red(Li+)≥1.5 V, LaTeX \\mathrm forms) and trims long sentences. Qwen is more consistent between runs (0.54 vs 0.17).
 - **Correction on the way:** the chemistry score table reused the main set's judge table (score.py reads all judge files). Removed it from the chemistry tables and noted that no judge was run there.
 - **Lesson:** domain matters. Quote accuracy that matched GPT-4o mini on ML/statistics papers drops on chemistry notation, which is exactly Scivalon's focus.
+
+#### Entry 29. Final polish for submission (Dec 4, ~12:30 Berlin)
+
+- **Default prompt decision:** kept v3 (not v4 + rules) as the service default. Reasons: v3 is what the whole benchmark and the 25x repeatability test used; v4 + rules improved held-out recall only 0/12 -> 2/12, costs ~12% more time, raises more majors and its false-alarm rate is unmeasured. No re-run of the repeatability test was needed because the default didn't change. README now states the default settings in a table and why v4 + rules is opt-in.
+- **README diagram:** said "prompt (v2)", a leftover from an early prompt version. Redrawn: cache check, prompt v3, chunking, grammar, retries/fallback, quote check, optional rule merge, repair, cache save.
+- **The 96.9% question:** it was not an old pre-fix figure. It was v3 run 0 only (16 reviews), recomputed with the final checker, while section 3 reports all 3 runs (94.7%). To avoid two numbers for the same thing, the improvement table now shows v3 over all 3 runs (15/24 flaws, 94.7% exact), with a note that run 0 alone also found 5/8.
+- **New:** SUMMARY.md (one page, plain English, 5 key numbers), docs/GLOSSARY.md (20 terms), cost-vs-quality chart (docs/img/cost\_vs\_quality.png from bench/make\_chart.py; label positions fixed after looking at the rendered image), mermaid system diagram in REPORT.md, a "How to read the results" section in the README, and links to EXPERIMENT\_LOG.md wherever the journal is mentioned.
 
 #### Template for new entries
 
