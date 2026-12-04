@@ -72,6 +72,8 @@ Six steps logged so far, all planning and setup. Nothing has been built or bench
 
 | # | Date (Berlin) | Step | Result |
 | --- | --- | --- | --- |
+| 28 | Dec 4, ~02:00 | Repeatability 25/25 (10/10 long) without cache; chemistry: Qwen quotes 71.8% vs GPT-4o mini 92.7% | Success; chemistry shows a real gap |
+| 27 | Dec 3, ~23:20 | Long-section + fallback results; deployment guide; chemistry sections; GPT-4o mini chem runs | Success; Qwen chem + repeatability running |
 | 26 | Dec 3, ~20:45 | Improvement round, run 0: tuning 5/8 -> 8/8 planted flaws; held-out 0/6 -> 1/6 | Partial success: does not generalise well |
 | 25 | Dec 3, ~19:30 | Determinism: temperature 0 default, result cache, 25x repeatability test queued | Code pushed, tests pass; runs overnight |
 | 24 | Dec 3, ~19:20 | Brief coverage: model selection doc, Windows/Ollama demo, failure cases, experiment log, fallback + long-section tests | Docs pushed; real-model tests queued |
@@ -349,6 +351,26 @@ pdftotext -layout "brief.pdf" -
 - **Checked the matcher by hand:** printed every issue for the held-out seeded sections. No missed match; the flaws really were not raised.
 - **Lesson:** Rules and checklists tuned on a few examples overfit their wording. A held-out set built after freezing is what exposed it.
 - **Next:** run 1 for both variants and the two-step variant (~1 h), then the long-section, fallback and repeatability tests.
+
+#### Entry 27. Long sections, fallbacks, deployment, chemistry (Dec 3, ~22:30-23:20 Berlin)
+
+- **Long-section test:** chunked vs one long call on 3 sections (3.1K-7.7K tokens), flaw planted at the very end. Valid output 6/6. Chunked found the flaw in 2/3, one long call in 0/3, so the long call loses the end of the section. Chunking costs 25-48% more time. Non-exact quotes are LaTeX damage (for example `\rho` written as `\ho`), not chunk borders. Logging gap found: per-chunk outputs aren't stored, so I can't tell whether the 7.7K section's flaw was dropped by the merge cap of 6 issues.
+- **Fallback test (real model):** four forced failures (prose, cut-off JSON, wrong schema, made-up quotes) each triggered the right step and ended valid with 5/5 exact quotes. In real runs with the grammar on: 0 fallbacks needed.
+- **Fixed an overstatement on the way:** the fallback report said the grammar makes invalid output "impossible". Corrected: a cut-off answer is still possible and has its own retry.
+- **Deployment guide:** Dockerfile (Railway), CORS via `SLM_CORS_ORIGINS`, the frontend reads its backend URL from `frontend/config.js` or `?api=`, `netlify.toml`, Ollama-as-a-separate-service option (`SLM_OLLAMA_URL`). Railway prices read from docs.railway.com: $20/vCPU-month and $10/GB-month, so about $0.01 per section when busy. Not built or deployed here; the README says so.
+- **Chemistry/materials:** arXiv API rate-limited (HTTP 429); used the arXiv listing pages instead. Several candidate papers had no HTML version or no section headings (letter format). Picked 2611.35418 (molecular crystal electrolyte; experimental details with synthesis conditions; CC BY-NC-ND, used unmodified) and 2611.40689 (LLM-guided electrolyte additive discovery; results + discussion; arXiv licence). Set: `data/benchmark/chem_v1.jsonl`.
+- **GPT-4o mini on chemistry:** Mani supplied a new key for this run only. It was passed as an environment variable for that one command, never written to disk, and I grepped results/logs afterwards to confirm. 6/6 valid. Mani was told the key can be deleted.
+- **Report changes:** own-device scenario (Scivalon cost ≈ $0 per review), held-out gain (0/12 -> 2/12) stated as much smaller than tuning gain (5/8 -> 8/8), next step: compare with the current Gemini Flash-Lite and the smallest Claude model.
+- **Promise kept in code:** the fetch script mentioned a `bench/import_sections.py` that didn't exist. Wrote it (plain-text sections to benchmark format) and tested it.
+
+#### Entry 28. Repeatability and chemistry results (Dec 4, ~02:00 Berlin)
+
+- **Repeatability (Qwen3-4B, temperature 0, seed 0, v3):** cache off: 25/25 byte-identical reviews on two normal sections, 10/10 on the long (2-chunk) section; cache on: 25/25 on all three (24 hits each, the first call runs the model). The long section got 10 uncached runs instead of 25 to save ~1.4 h of CPU; stated in the report.
+- **Why it works:** greedy decoding on the same CPU, llama.cpp build and model file is deterministic; the per-call state reset removes influence from earlier requests. The cache also guards against a different CPU or library version changing floating-point rounding.
+- **Honest limit written into the report:** determinism is not stability. With different seeds (temperature 0.2) only ~62% of issues overlap, so a fixed seed shows one sample of what the model could say.
+- **Chemistry (3 sections, 2 runs each):** GPT-4o mini 92.7% exact quotes, 100% after repair, 9.8 s per section; Qwen3-4B 71.8% exact, 84.6% after repair, 7.7% fabricated (one paper title used as a quote), 203 s. Cause: Qwen rewrites chemical notation (ΔE\_red(Li+)≥1.5 V, LaTeX \\mathrm forms) and trims long sentences. Qwen is more consistent between runs (0.54 vs 0.17).
+- **Correction on the way:** the chemistry score table reused the main set's judge table (score.py reads all judge files). Removed it from the chemistry tables and noted that no judge was run there.
+- **Lesson:** domain matters. Quote accuracy that matched GPT-4o mini on ML/statistics papers drops on chemistry notation, which is exactly Scivalon's focus.
 
 #### Template for new entries
 
