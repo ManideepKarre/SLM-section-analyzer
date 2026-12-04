@@ -15,14 +15,16 @@ Can a small model on a normal computer cut the cost of these reviews by at least
 
 ## The answer
 
-**The quality is close. The cost cut is not reached on a normal processor.**
+**The quality is close. Cost: about $0 per review for Scivalon when it runs on the customer's device.**
 
+- **Cost:** about **$0 per review for Scivalon when it runs on the customer's device**: no API bill and no
+  server. On a rented server or counting the customer's electricity it is not cheaper than GPT-4o mini; see
+  [REPORT.md section 3](REPORT.md#3-results).
 - The best small model (**Qwen3-4B**) quotes the paper as accurately as GPT-4o mini, gives the same answer every
   time, and an independent AI judge rated its reviews higher. But it raises more points that are simply wrong
   (mostly "X is missing" when the paper does say X), and it catches fewer hidden problems.
-- It takes about **3 minutes per section** on a normal processor; GPT-4o mini takes 8 seconds. Because GPT-4o
-  mini is running online using cloud storage.
-- If the program runs **on the customer's own computer**, Scivalon itself pays **about $0 per review**.
+- It takes about **3 minutes per section** on a normal processor; GPT-4o mini takes 8 seconds, because it runs on
+  GPUs in OpenAI's data centres that serve many requests at once.
 
 ## Five key numbers
 

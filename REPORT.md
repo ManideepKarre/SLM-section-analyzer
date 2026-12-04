@@ -10,25 +10,19 @@ comes from stored outputs (`results/raw/`) and can be recomputed with `python be
 
 > *Can an SLM cut cost by at least 80% while keeping quality reliable?*
 
-**Quality: yes, mostly. Cost: not in the setup tested.**
+**Quality: yes, mostly. Cost: about $0 per review for Scivalon when it runs on the customer's device.**
 
+- **Cost.** About **$0 per review for Scivalon when it runs on the customer's device**: no API bill and no
+  server, a 100% cut in Scivalon's marginal cost (GPT-4o mini: $0.000586 per section at list price). The customer
+  needs a machine with ~3 GB free RAM and 2–3 minutes per section. On a rented server or counting the customer's
+  electricity it is not cheaper than GPT-4o mini; see section 3.
 - **Quality.** Qwen3-4B (4-bit, CPU) matches GPT-4o mini on quote accuracy (94.7% exact for both) and beats it
   on consistency (issue overlap between runs 0.62 vs 0.45) and on the blind AI-judge mean (4.31 vs 3.84 out of 5;
   more specific and more useful). It is worse on two things that matter. It raises more invalid issues (0.69 vs
   0.25 per review, mostly claiming something is missing when the section has it), and it finds fewer planted
   flaws (62.5% vs 75%). JSON validity is 100% for every model thanks to grammar-constrained decoding.
-- **Cost.** GPT-4o mini costs **$0.000586 per section** at list price (measured tokens). The 80% target is
-  ≤ $0.000117. Qwen3-4B takes 191 s per section on a 4-vCPU machine:
-  - **Runs on the user's own device, from Scivalon's side:** Scivalon pays **≈ $0 per review**: no API bill and
-    no server. That is a 100% cut in Scivalon's marginal cost. The user pays the electricity instead (next line),
-    and needs a machine with ~3 GB free RAM and 2–3 minutes per section.
-  - **Laptop you already own** (electricity only, 35 W extra assumed, €0.396/kWh): $0.000854 per section,
-    **46% more expensive** than the API in total. Break-even for an 80% cut: ≤ 26 s per section.
-  - **Rented 4-vCPU server** (Hetzner CCX23, $0.137/h, 100% utilised): $0.0073 per section, **about 12× the
-    API cost**. Break-even: ≤ 3.1 s per section.
-  - The fastest small model (Qwen3-1.7B, 83 s) is 37% cheaper than the API on a laptop's electricity, but its
-    quality is clearly lower (78% exact quotes, judge 2.77/5).
-- **Why:** GPT-4o mini is very cheap per token and runs on batched GPUs. A 4B model on a CPU writes about 4.5
+- **Why:** GPT-4o mini is very cheap per token and fast because it runs on GPUs in OpenAI's data centres that
+  serve many requests at once. A 4B model on a CPU writes about 4.5
   tokens per second, and a review is ~850 tokens. The cost case for local models is privacy, offline use and no
   per-token bill, not price per review on CPU.
 
@@ -175,6 +169,14 @@ Cost model and assumptions (full detail in `results/cost_analysis.md`):
 - **API:** GPT-4o mini list price $0.15 / $0.60 per million input/output tokens, measured token counts. The
   Batch API halves this, which makes the target harder still.
 - Excluded: hardware purchase, maintenance, engineering time.
+
+What this means for Qwen3-4B (191 s per section; the 80% target is ≤ $0.000117 per section):
+- **Laptop the customer already owns (Scenario A):** $0.000854 per section, **46% more expensive** than the API.
+  An 80% cut needs ≤ 26 s per section.
+- **Rented 4-vCPU server (Scenario B):** $0.0073 per section, **about 12× the API cost**. An 80% cut needs
+  ≤ 3.1 s per section.
+- The fastest small model (Qwen3-1.7B, 83 s) is 37% cheaper than the API on a laptop's electricity, but its
+  quality is clearly lower (78% exact quotes, judge 2.77/5).
 
 ## 4. Improvement round (Qwen3-4B, no fine-tuning, CPU only)
 
