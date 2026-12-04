@@ -4,10 +4,9 @@ This is the full step-by-step journal of the project: every decision, command, f
 order it happened, with the reason, the alternatives considered and the lesson. It is exported from the living
 project journal (a shared document kept during the work) with `scripts/export_journal.py`.
 
-What is left out of this export: the personal timeline/contact list and interview preparation notes. The
-early "risks" and "results" placeholders are replaced by the real documents:
-[docs/FAILURE_CASES.md](docs/FAILURE_CASES.md) (every failure type with examples) and [REPORT.md](REPORT.md)
-(all results). Entries are numbered in the order they were written; two entries share the number 19.
+What is left out of this export: the personal timeline/contact list and interview preparation notes. Details
+behind the failures and results summarised here: [docs/FAILURE_CASES.md](docs/FAILURE_CASES.md) (every failure
+type with examples) and [REPORT.md](REPORT.md) (all results). Entries are numbered in the order they were written.
 
 ## 1. Project overview & requirements
 
@@ -56,17 +55,18 @@ Accept one section of a research paper and return structured feedback with five 
 
 ### Deliverables checklist
 
-- [ ] Working standalone SLM section-analysis prototype
-- [ ] Reproducible benchmark script with clear instructions
-- [ ] Comparison report: quality, quote accuracy, consistency, latency, cost
-- [ ] Documented failure cases, limitations and next steps
-- [ ] Handover package: setup instructions + short demo
-- [ ] Experiment log (this journal feeds it)
+- [x] Working standalone SLM section-analysis prototype (service + CLI + demo page)
+- [x] Reproducible benchmark script with clear instructions (README, bench/)
+- [x] Comparison report: quality, quote accuracy, consistency, latency, cost (REPORT.md, SUMMARY.md)
+- [x] Documented failure cases, limitations and next steps (docs/FAILURE\_CASES.md, REPORT.md sections 7–9)
+- [x] Handover package: setup instructions, Windows/Ollama demo guide, deployment guide (README)
+- [x] Experiment log (EXPERIMENT\_LOG.md, exported from this journal)
+- [ ] Short live demo on Mani's Windows laptop (open: Mani sends the laptop result and demo link)
 
 
 ## 3. Step-by-step log
 
-Six steps logged so far, all planning and setup. Nothing has been built or benchmarked yet. Every future step gets a row in the summary table (newest first) and a full entry below it.
+29 steps logged from the kickoff call (Wed Dec 2) to the final polish (Fri Dec 4). Every step has a row in the summary table (newest first) and a full entry below it. The two entries both numbered 19 are now 19a and 19b, so that entries 30 and 31 (Mani's laptop result and demo link) keep their planned numbers.
 
 ### Summary (newest first)
 
@@ -82,8 +82,8 @@ Six steps logged so far, all planning and setup. Nothing has been built or bench
 | 22 | Dec 3, ~18:50 | Built 6-section held-out set (after freezing v4) and queued the improvement runs | Success; runs start after 7B |
 | 21 | Dec 3, ~18:45 | Goal change: improvement round. Built prompt v4 (checklists, severity rules), rule-based safety net, two-step mode | Built and unit-tested; frozen in commit 27c16e7 |
 | 20 | Dec 3, ~18:30 | Blind GPT-5 mini judge on 96 reviews | Success: Qwen3 4B 4.31 vs GPT-4o mini 3.84 |
-| 19 | Dec 3, ~16:30-17:30 | Second runs, no-grammar ablation, cost analysis; merged demo redesign | Success, one log file lost (data safe) |
-| 19 | Dec 3, ~15:10 | Redesigned the demo web page (two columns, linked highlighted quotes, summary bar) | Success; tested with a recorded model output, not a live run; PR #1 open |
+| 19b | Dec 3, ~16:30-17:30 | Second runs, no-grammar ablation, cost analysis; merged demo redesign | Success, one log file lost (data safe) |
+| 19a | Dec 3, ~15:10 | Redesigned the demo web page (two columns, linked highlighted quotes, summary bar) | Success; tested with a recorded model output, not a live run; PR #1 open |
 | 18 | Dec 3, ~13:35 | Ran GPT-4o mini baseline (32 calls) after Mani added credit; made quote checker fairer | Success; checker too strict, fixed for all models |
 | 17 | Dec 3, ~13:15 | Tried the GPT-4o mini baseline with Mani's key | Failed: OpenAI account has no credits |
 | 16 | Dec 3, ~13:05 | Pushed code to GitHub; results auto-pushed every 30 min; side-by-side viewer | Success |
@@ -101,19 +101,19 @@ Six steps logged so far, all planning and setup. Nothing has been built or bench
 | 4 | Dec 3 | Set the full-transparency rule | Rule in force |
 | 3 | Dec 3 | Vedansh confirmed papers + baseline results are coming | Waiting on delivery |
 | 2 | Before Dec 3 | Read the project brief | Requirements captured in section 1 |
-| 1 | Before Dec 3 | Kickoff call with Scivalon | Task, constraints and deadline agreed |
+| 1 | Wed Dec 2 | Kickoff call with Scivalon | Task, constraints and deadline agreed |
 
 ### Full entries
 
 Each entry answers: what, why, alternatives considered, exact commands or code, result, success or fail, lesson.
 
-#### Entry 1. Kickoff call with Scivalon
+#### Entry 1. Kickoff call with Scivalon (Wed Dec 2, 2026)
 
 - **What:** Call with the Scivalon team about the screening task.
 - **Why:** To understand the task, constraints and how success is judged.
 - **Result:** Learned the key facts: baseline is GPT-4o mini; target is 80%+ cost cut; no GPU, CPU-only laptop, ideally offline, energy efficient; open-source papers allowed; ideally also compare with the latest free OpenAI, Anthropic and Gemini models later; deadline Sat Dec 5 before 11:00 Berlin; feedback/interview Monday.
 - **Success/fail:** Success.
-- **Open question:** exact date of the call is not recorded yet. Mani to fill in.
+- **Date:** Wed Dec 2, 2026 (confirmed by Mani on Dec 4; this was an open question until then).
 - **Lesson:** Write down constraints during the call, they drive every later decision (for example, "no GPU" rules out most 7B+ models at full precision).
 
 #### Entry 2. Read the project brief
@@ -272,7 +272,7 @@ pdftotext -layout "brief.pdf" -
 - **Cost finding:** On a 4-core CPU, Qwen3 4B costs about $0.0008 per section in laptop electricity and $0.0069 on a rented server, against $0.00059 for GPT-4o mini. On CPU the small model is not cheaper, so the 80% target is not met in this setup.
 - **Lesson:** A strict metric needs to be checked on a strong model too. If the strongest model fails a check, suspect the check before the model.
 
-#### Entry 19. Demo page redesign (Dec 3, ~15:10 Berlin)
+#### Entry 19a. Demo page redesign (Dec 3, ~15:10 Berlin)
 
 - **What:** Rebuilt the demo page that the service shows at `/`. Left column: the section text, with every quote the model gave highlighted (red = major issue, amber = minor issue, green = strength) and numbered. Right column: a summary bar (issues, major, minor, quotes verified), the summary, issues sorted major-first, strengths, suggested improvements and run details. Clicking an issue scrolls the text to its quote and flashes it; clicking a highlight jumps to the issue. Header: "SLM Section Analyzer", by Manideep Karre.
 - **Why:** The old page was a plain form with a text dump. Reviewers judge a demo in seconds; linking each claim to its sentence also shows the main selling point (quotes are checked, not invented) visually.
@@ -284,7 +284,7 @@ pdftotext -layout "brief.pdf" -
 - **Result:** Pull request #1 on a branch (not pushed straight to main, so Mani can look first): https://github.com/ManideepKarre/SLM-section-analyzer/pull/1 . Benchmark code and results/ were not touched.
 - **Lesson / how to explain it:** "The UI is one static file served by FastAPI. Each quote is linked both ways to its sentence, so a reader can check any claim in one click."
 
-#### Entry 19. Second runs, ablation, cost analysis (Dec 3, ~16:30-17:30)
+#### Entry 19b. Second runs, ablation, cost analysis (Dec 3, ~16:30-17:30)
 
 - **Consistency (2 runs each, issue overlap F1, 1 = same issues):** Qwen3 4B 0.68, GPT-4o mini 0.45, Phi-4 mini 0.37, Gemma 3 4B 0.37 (partial). The baseline is less consistent than the best small model.
 - **No-grammar ablation (Qwen3 4B, prompt only):** 2 of the first 8 outputs were invalid JSON on the first try, and the output was 34% longer (1,138 vs 849 tokens). The grammar matters for reliability.
@@ -435,4 +435,106 @@ Plain-language definitions of every term this project uses. New terms get added 
 | Frozen test set | The exact list of test sections, saved in a file before any model runs, so nobody can pick favourable examples afterwards. |
 | Marginal vs full cost | Marginal cost is the extra cost of one more review on hardware you already have (just electricity). Full cost includes paying for the machine itself, such as renting a server per hour. |
 | Issue overlap F1 | A score from 0 to 1 for how many issues two reviews have in common. 1 means the same issues, 0 means none shared. Used for consistency and for agreement with the baseline. |
+
+
+## 5. Failures & improvements
+
+22 real failures were logged between Dec 3 and Dec 4. 12 are fixed, 4 were worked around or partly fixed, and 6 are still open. The most important open ones are about quality: wrong "missing" claims, missed quiet method flaws, chemistry notation in quotes, and a small gain on new text. Each row points to its full journal entry.
+
+### Real failures log (newest first)
+
+| Date (Berlin) | What failed | Why (root cause) | What we did | Fixed? | Lesson |
+| --- | --- | --- | --- | --- | --- |
+| Dec 4, ~02:00 (E28) | The chemistry results table showed judge scores, but no judge was run on chemistry | score.py reads every judge file, so it reused the main set's judge table | Removed the judge table from the chemistry results and noted that no judge was run there | Yes | Check where every number in a table comes from |
+| Dec 4, ~02:00 (E28) | Qwen3-4B quotes on chemistry: only 71.8% exact (GPT-4o mini: 92.7%), 7.7% fabricated | The model rewrites chemical notation (ΔE\_red(Li+)≥1.5 V, LaTeX \\mathrm forms), trims long sentences, once used the paper title as a quote | Every bad quote was caught by the checker and reported. Proposed fix: normalise notation before comparing, add chemistry text to fine-tuning | Open | Test on the target domain early: Scivalon's focus is chemistry |
+| Dec 3, ~22:30 (E27) | Can't tell if the 7.7K-token section's end flaw was lost in the merge | Per-chunk outputs were not stored | Written down as a logging gap | Open | Store intermediate outputs, not just the final answer |
+| Dec 3, ~22:30 (E27) | The fallback report said invalid output was "impossible" with the grammar | Overstatement: a cut-off answer is still possible | Corrected the wording; the cut-off case has its own retry | Yes | Say exactly what a safeguard guarantees |
+| Dec 3, ~20:45 (E26) | Improvement round: small gain on new text. Held-out 0/12 → 2/12, while the tuning set went 5/8 → 8/8 | The rules and checklist fit the wording of the tuning flaws (overfitting). New wording and deleted values were missed | Reported both numbers; the held-out one is the one to quote. v4 + rules stays opt-in, v3 stays the default | Open | Freeze the method before building the test set; trust held-out numbers |
+| Dec 3, ~19:20 (E24) | Ollama backend: the truncation retry never fired | It did not pass finish\_reason; it also sent risky schema length limits | Fixed both and added think: false for Qwen3. Checked with a mocked server only, because ollama.com is blocked on the build machine | Partly (not tested end to end) | Test every backend path, not just the main one |
+| Dec 3, ~19:20 (E24) | The new long-section and fallback scripts read the model registry with the wrong key | Coding slip | Caught by reading the code before the runs | Yes | Read new scripts before long runs start |
+| Dec 3, ~18:50 (E22) | The temperature rule doesn't recognise °C written in LaTeX (^{\\circ}\\mathrm{C}) | Rule written for plain text | Deliberately not fixed, so the held-out result stays honest | Open | Note a problem rather than quietly fixing it on test data |
+| Dec 3, ~16:30 (E19b) | The rest of results/bench\_log.txt went to a deleted file | A git checkout during a merge replaced the log file the running benchmark was writing to | No results lost: every result is saved separately in results/raw | Yes (no data lost) | Never touch files a running process writes to |
+| Dec 3, ~13:35 (E18) | Quote checker too strict: GPT-4o mini showed only 67% exact quotes | It treated ' vs ", a final full stop and × vs \\times as wrong | Quote marks treated alike, final full stop ignored, maths rendering counted as format-only (not exact); re-scored every model | Yes | If the strongest model fails a check, suspect the check first |
+| Dec 3, ~13:15 (E17) | GPT-4o mini baseline blocked: HTTP 429 "no credits". The code retried 4 times | OpenAI account had no credit; the code treated a quota error like a rate limit | Mani added credit; quota errors now fail at once with OpenAI's message | Yes | Read the error body, not just the status code |
+| Dec 3, ~12:30 (E15) | Scorer bug: Phi-4 mini showed 94% exact quotes instead of 73% | The scorer re-checked quotes the service had already auto-repaired | Original quotes kept (quote\_original) and scored as raw; repaired quotes scored separately | Yes | Never let a repair step overwrite the raw data you measure |
+| Dec 3, ~12:30 (E15) | Many "wrong" quotes were LaTeX/JSON escape damage (\\frac became "rac") | Models write LaTeX inside JSON without doubling backslashes | New "format-only" quote class, reported separately and not counted as exact | Mitigated | Look at failures by hand before counting them |
+| Dec 3, ~11:30 (E14) | The machine restarted and killed the benchmark; Mani saw no update for ~2 hours | Cloud machine restart; no status messages during the long run | Resumed from saved results (resumable design), detached the process; hourly status from then on | Yes | Make long runs resumable and report progress at least hourly |
+| Dec 3, ~10:25 (E13) | 3 of 16 Qwen3-4B outputs were cut-off, invalid JSON | Paragraph-long "quotes" used up the 1,200-token limit before the JSON closed | Length limits inside the grammar, "one sentence" rule in the prompt, retry with 1.5x budget, budget 1,600; full benchmark restarted | Yes: 0 of 208 local calls invalid afterwards | Constrained decoding stops malformed JSON, not unfinished JSON |
+| Dec 3, ~10:25 (E13) | The built-in schema-to-grammar converter failed on maxLength 300 | It produced a 300-level nested rule | Wrote the grammar by hand in GBNF | Yes | Know the tool's limits; have a manual path |
+| Dec 3 (E7, E9) | Model downloads and arXiv blocked on the build machine | Network allowlist; Hugging Face also redirects to a separate CDN host | Mani approved the hosts (2 rounds) | Yes | Follow redirects when a download hangs at 0 bytes |
+| Dec 3 (E11) | Economics paper gave 0 usable sections | Its arXiv HTML uses a different heading structure | Left it out of the test set | No (not needed) | Section splitting is a weak point for arbitrary papers |
+| Dec 3 (E12, E17, E18) | Couldn't run the GPT-4o mini baseline | No OpenAI key at first, then no credit | Mani supplied a key and added credit; 32/32 baseline calls ran at ~13:35 | **Yes (fixed Dec 3, ~13:35)** | Never fill a missing baseline with guesses |
+| Benchmark finding (E20) | Qwen3-4B raises more wrong issues: 0.69 per review vs 0.25 for GPT-4o mini | Mostly "X is missing" when the section does say X | Reported as the main quality gap. Proposed fix: a check that searches the section before keeping a "missing" issue | Open | Report sub-scores, not only the average |
+| Benchmark finding (E26) | Quiet method flaws (single run, tuned on the test set, deleted values) mostly missed | Hard for every model, GPT-4o mini included; prompting and rules don't generalise | Reported; next step is fine-tuning or a stronger model | Open | Planted flaws show what a model can't see |
+| Vedansh's papers (E3) | Curated papers and baseline results never arrived | Outside our control | Used open-access arXiv papers and ran the baseline ourselves; import scripts ready for his data | Worked around | Don't let a missing input block the plan |
+
+### Risks we expected on Dec 3, and what actually happened
+
+| Risk | Plan | What actually happened |
+| --- | --- | --- |
+| Broken JSON output | Schema validation, constrained decoding, retry | Happened (3/16 cut off in iteration 1). Fixed: 100% valid for every model, 0 fallbacks needed with the grammar on |
+| Made-up quotes | Check every quote word for word | Rare on the main set (Qwen3-4B 1.1% fabricated, GPT-4o mini 1.0%), worse on chemistry (7.7%). Every one was caught |
+| Generic comments | Prompt asks for specific issues; judge penalises generic ones | Not a problem for Qwen3-4B (judge specificity 4.81/5). More common for Phi-4 mini and Llama 3.2 3B |
+| Lost context on long sections | Chunk and merge | One long call missed a flaw at the end 3/3 times; chunking found it 2/3 times. Problems spanning two chunks remain invisible |
+| Too slow on CPU | 4-bit models, measure time | Happened: 191 s per section for Qwen3-4B. This is the main reason the cost target is not met |
+| Baseline data arrives late | Start with open-access papers | Happened: never arrived. We ran the baseline ourselves |
+| Unfair comparison | Same prompt, papers, settings | Kept, with one stated difference: GPT-4o mini didn't get the length limits, because OpenAI's strict mode rejects them |
+| Tight time (2 days) | Smallest working version first | All deliverables done by Fri Dec 4 midday; only the live laptop demo remains |
+| Deadline vs working hours | Treat Friday night as the finish line | On track |
+
+### Where we can improve
+
+**How we work:**
+
+- Make every long run resumable and post a status at least hourly.
+- Freeze the method before building a test set, and quote held-out numbers, never tuning-set numbers.
+- Cross-check every new metric against a second source, and on the strongest model first.
+- Never let a repair or clean-up step overwrite raw data; store intermediate outputs (per-chunk reviews).
+- Never touch files a running process is writing to.
+- Test on the customer's domain (chemistry) from the start, not at the end.
+
+**The product (next steps from REPORT.md section 9):**
+
+- Speed first: batching, shorter output, speculative decoding or a cheap GPU. Cost is the blocker.
+- A "missing" check: search the section before keeping a "X is missing" issue.
+- Normalise chemical notation (sub/superscripts, Unicode vs LaTeX) before checking quotes.
+- Fine-tune Qwen3-4B with LoRA on a GPU, targeting wrong "missing" claims, quiet method flaws and chemistry text.
+- A cascade: send a section to GPT-4o mini only when the checks fail.
+
+
+## 6. Results
+
+**Quality is close to GPT-4o mini; the 80% cost cut is not reached on a CPU.** Qwen3-4B matches GPT-4o mini on quotes (94.7% exact), is more consistent and scores higher with the blind judge, but raises more wrong issues and finds fewer planted flaws. No local model gets near the 80% target of $0.117 per 1,000 sections. If the model runs on the user's own device, Scivalon's own cost is about $0 per review.
+
+### Main benchmark (16 sections, from results/summary.json)
+
+| Model | Runs / calls | Valid JSON | Exact quotes, raw → after repair | Planted flaws found | Issue overlap between runs (F1) | Judge mean 1–5 (invalid issues per review) | s per section | $ per 1k sections, laptop electricity | $ per 1k sections, rented server |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| GPT-4o mini (baseline) | 2 / 32 | 100% | 94.7 → 97.6% | 75.0% | 0.45 | 3.84 (0.25) | 7.6 | $0.586 (API) | n/a |
+| **Qwen3-4B (service default)** | 3 / 48 | 100% | 94.7 → 98.2% | 62.5% | 0.62 | 4.31 (0.69) | 191 | $0.854 | $7.27 |
+| Gemma 3 4B | 2 / 32 | 100% | 84.8 → 89.1% | 75.0% | 0.44 | 4.17 (0.44) | 189 | $0.843 | $7.18 |
+| Qwen2.5-7B | 1 / 16 | 100% | 88.1 → 94.0% | 50.0% | n/a (1 run) | not judged | 131 | $0.585 | $4.98 |
+| Phi-4-mini | 2 / 32 | 100% | 83.6 → 92.1% | 56.2% | 0.37 | 3.58 (0.38) | 107 | $0.480 | $4.09 |
+| Llama 3.2 3B | 2 / 32 | 100% | 84.8 → 92.7% | 37.5% | 0.35 | 3.05 (1.13) | 108 | $0.481 | $4.10 |
+| Qwen3-1.7B | 2 / 32 | 100% | 78.1 → 89.0% | 31.2% | 0.41 | 2.77 (1.50) | 83 | $0.371 | $3.16 |
+
+### Cost to Scivalon, three ways (Qwen3-4B, per 1,000 sections)
+
+| Scenario | Cost | vs GPT-4o mini ($0.586) |
+| --- | --- | --- |
+| Runs on the user's own device: Scivalon's cost | ≈ $0 | about −100% for Scivalon (the user pays ~$0.85 of electricity and waits ~3 minutes) |
+| Laptop already owned: electricity only | $0.854 | +46% |
+| Rented 4-vCPU server (Hetzner CCX23), fully busy | $7.27 | about 12x more |
+
+To reach −80% on a laptop a review would need to take at most 26 s; on the server at most 3.1 s.
+
+### Other final results
+
+- **Improvement round:** held-out set 0/12 → 2/12 planted flaws found; tuning set 5/8 → 8/8 on the same seed. The held-out gain is much smaller and is the one to quote.
+- **Repeatability:** 25/25 identical reviews on both normal sections and 10/10 on the long section without the cache; 25/25 on all three with the cache.
+- **Long sections:** a flaw planted at the end was found 2/3 times with chunking vs 0/3 in one long call.
+- **Fallback:** 4/4 forced failures recovered; 0 fallbacks needed in real runs with the grammar on.
+- **Chemistry/materials (3 sections):** exact quotes 71.8% for Qwen3-4B vs 92.7% for GPT-4o mini.
+
+How each number is measured: docs/METRICS.md and REPORT.md in the repo.
 
