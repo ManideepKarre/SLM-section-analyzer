@@ -34,7 +34,7 @@ Can a small model on a normal computer cut the cost of these reviews by at least
 | Hidden test problems found | 62.5% | **75%** |
 | Same section 25 times → identical review | **25 of 25** | not tested |
 | Time per section | 191 s | **7.6 s** |
-| Cost per 1,000 sections | $0.85 (laptop electricity) · $7.27 (rented server) · **$0 for Scivalon on the customer's device** | $0.59 |
+| Cost per 1,000 sections | **$0 for Scivalon on the customer's device** | $0.59 |
 
 Two more honest results: an attempt to make the small model catch more problems worked on the examples it was
 tuned on (5/8 → 8/8) but much less on new text (0/12 → 2/12). On **chemistry** papers, Scivalon's focus, its
