@@ -7,8 +7,29 @@ suggested fix, exact supporting quotes, and overall improvements. Every quote is
 It ships with a **reproducible benchmark** that compares several small models with a baseline (GPT-4o mini) on
 quality, quote accuracy, consistency, latency and cost.
 
-> Status and results: see `results/report_tables.md` (generated) and `REPORT.md` (written analysis).
-> Every step, failure and decision is logged in the project journal.
+> **New here? Start with [SUMMARY.md](SUMMARY.md)**, a one-page plain-English summary. Then
+> [REPORT.md](REPORT.md) for the full analysis, [docs/GLOSSARY.md](docs/GLOSSARY.md) for terms, and
+> [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md), the project journal, where every step, failure and decision is logged.
+
+### Default settings of the service
+
+| Setting | Default | Why |
+|---|---|---|
+| Model | Qwen3-4B-Instruct-2507, Q4_K_M GGUF (`SLM_MODEL=qwen3-4b`) | Best quote accuracy, consistency and judge score of the models tested ([why](docs/MODEL_SELECTION.md)) |
+| Prompt | **v3** (`SLM_PROMPT=v3`) | The prompt used for the whole benchmark and the 25× repeatability test |
+| Rule-based safety net | **off** (`SLM_RULES=0`) | See below |
+| Temperature / seed | **0 / 0** (greedy decoding) | Same input → same output (25/25 identical in the repeatability test) |
+| JSON grammar | on | Output always matches the schema |
+| Quote repair | on | Near-miss quotes are snapped to the real text; the original is kept in `quote_original` |
+| Result cache | on, folder `cache/` (`SLM_CACHE=off` to disable) | A repeated input returns the saved review instantly |
+| Long sections | split above 3,000 tokens, reviewed per chunk, merged | One long call loses the end of the section (REPORT.md section 6) |
+
+**Why v4 + rules is off by default.** v4 (section checklists + severity rules) plus the rule-based safety net
+found more planted flaws on the tuning set (5/8 → 8/8), but on new, held-out sections the gain was small (0/12 →
+2/12). It makes every review ~12% slower and raises more "major" issues, and its false-alarm rate was not
+measured. The default stays the configuration that was fully benchmarked and repeatability-tested. Turn it on with
+`SLM_PROMPT=v4 SLM_RULES=1` (CLI: `--prompt v4 --rules`) when catching more problems matters more than a few
+extra false alarms. It is deterministic too (temperature 0; the rules are regular expressions).
 
 ---
 
@@ -30,13 +51,22 @@ latency, retries, fallback used).
 ## 2. How it works
 
 ```
-section text ──► prompt (v2) ──► SLM via llama.cpp, JSON-schema constrained ──► parse + validate (Pydantic)
-                                                                             │ invalid? retry with grammar
-     long section? split into ~3,000-token chunks, review each, merge ◄──────┤
-                                                                             ▼
-                                         verify every quote against the input (exact / near-miss / fabricated)
-                                         optional: snap near-miss quotes to the real text
-                                         optional: escalate to a fallback model (e.g. GPT-4o mini)
+section text + title + section name
+   │
+   ├─ same input and settings seen before? ──► return the saved review from cache/ (meta.cached = true)
+   │
+   ▼
+prompt v3 (default; v4 optional)
+   │   longer than ~3,000 tokens? → split into chunks, review each, merge, one summary call
+   ▼
+Qwen3-4B via llama.cpp on CPU · temperature 0 · JSON grammar (output always fits the schema)
+   │   cut off? → retry with a bigger token budget · invalid? → retry / optional fallback model
+   ▼
+parse + validate (Pydantic)
+   ▼
+verify every quote against the section (exact / format-only / near-miss / fabricated)
+   → [optional: merge rule-based findings (v4 + rules)] → snap near-miss quotes to the real text
+   → save to cache → JSON response
 ```
 Key files: `slm_analyzer/analyzer.py` (pipeline), `quotes.py` (quote checker), `schema.py` (output contract),
 `prompts.py` (versioned prompts), `backends.py` (llama.cpp, Ollama, OpenAI-compatible APIs, replay of recorded
@@ -175,6 +205,33 @@ and `SLM_OLLAMA_URL=http://<ollama-service>.railway.internal:11434`. Simpler mod
   about 18× GPT-4o mini's $0.000586. Idle, the loaded model still holds RAM (~3–4 GB ≈ $30–40 per month).
   Same conclusion as REPORT.md: a CPU server is not the cheap option; the cost case is privacy and offline use.
 - Cached reviews return in milliseconds.
+
+## How to read the results
+
+Read in this order:
+1. **[SUMMARY.md](SUMMARY.md)**: the answer and five key numbers on one page.
+2. **[REPORT.md](REPORT.md)**: section 1 answers the central question; section 3 has all comparison tables;
+   sections 4–6 cover the improvement round, repeatability, long sections and fallbacks.
+3. **[docs/FAILURE_CASES.md](docs/FAILURE_CASES.md)**: real examples of each failure type, by section id.
+4. **`results/viewer.html`**: open it in a browser to read every model's review of every section side by side,
+   with each quote marked.
+5. **[EXPERIMENT_LOG.md](EXPERIMENT_LOG.md)**: the project journal, how each number was produced, including what went wrong.
+
+What the tables mean (all generated by `bench/score.py` into `results/report_tables.md`; terms in
+[docs/GLOSSARY.md](docs/GLOSSARY.md)):
+
+| Table | One row = | Columns to look at first | Higher is better? |
+|---|---|---|---|
+| Quality and reliability | one model over all its runs | *Quotes exact %* (quotes copied word for word), *Seeded flaws found %* (planted problems caught), *Valid JSON %* | yes |
+| Consistency across repeated runs | one model, its runs compared in pairs | *Issue overlap F1* (share of issues that reappear with another seed) | yes |
+| Agreement with baseline | one local model vs GPT-4o mini | *Baseline issues recovered* (how many of GPT-4o mini's issues it also raised) | yes, but low values don't mean wrong |
+| Speed and cost | one model | *Latency mean s* (seconds per section), cost per section | no, lower is better |
+| Blind judge scores | one model, rated 1–5 by GPT-5 mini without knowing which model wrote it | *Mean*, *Invalid issues / review* | yes for scores, no for invalid issues |
+
+Other result files: `results/cost_analysis.md` (break-even), `results/improve/comparison.md` (before/after),
+`results/repeatability/report.md`, `results/long_sections/report.md`, `results/fallback/report.md`,
+`results/chem/report_tables.md` (chemistry sections). The raw outputs behind every number are in `results/raw/`
+(one JSON line per model call, failures included).
 
 ## 5. Reproduce the benchmark
 
