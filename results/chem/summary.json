@@ -1,0 +1,90 @@
+[
+ {
+  "model": "gpt-4o-mini",
+  "calls": 6,
+  "items": 3,
+  "runs_per_item": 2.0,
+  "valid_pct": 100.0,
+  "first_try_parse": {
+   "ok": 6
+  },
+  "fallback_used": 0,
+  "quotes_total": 41,
+  "quote_exact_pct": 92.7,
+  "quote_format_only_pct": 0.0,
+  "quote_near_miss_pct": 7.3,
+  "quote_fabricated_pct": 0.0,
+  "quote_elided_or_short_pct": 0.0,
+  "quote_exact_after_repair_pct": 100.0,
+  "issues_per_review": 3.833,
+  "strengths_per_review": 3,
+  "major_issue_pct": 30.4,
+  "generic_issue_pct": 0.0,
+  "seeded_flaws": 0,
+  "seeded_recall_pct": null,
+  "seeded_major_pct": null,
+  "seeded_by_type": {},
+  "consistency_issue_f1": 0.172,
+  "consistency_summary_sim": 0.708,
+  "consistency_issue_count_diff": 0.333,
+  "consistency_pairs": 3,
+  "agreement": null,
+  "latency_mean_s": 9.81,
+  "latency_p50_s": 7.9,
+  "latency_p90_s": 14.51,
+  "prompt_tokens_mean": 2667.5,
+  "completion_tokens_mean": 678.833,
+  "gen_tokens_per_s": 68.969,
+  "cost_per_section_usd": {
+   "api_usd": 0.000807
+  },
+  "model_key": "gpt-4o-mini"
+ },
+ {
+  "model": "qwen3-4b",
+  "calls": 6,
+  "items": 3,
+  "runs_per_item": 2.0,
+  "valid_pct": 100.0,
+  "first_try_parse": {
+   "ok": 6
+  },
+  "fallback_used": 0,
+  "quotes_total": 39,
+  "quote_exact_pct": 71.8,
+  "quote_format_only_pct": 7.7,
+  "quote_near_miss_pct": 12.8,
+  "quote_fabricated_pct": 7.7,
+  "quote_elided_or_short_pct": 0.0,
+  "quote_exact_after_repair_pct": 84.6,
+  "issues_per_review": 3.833,
+  "strengths_per_review": 2.667,
+  "major_issue_pct": 39.1,
+  "generic_issue_pct": 0.0,
+  "seeded_flaws": 0,
+  "seeded_recall_pct": null,
+  "seeded_major_pct": null,
+  "seeded_by_type": {},
+  "consistency_issue_f1": 0.536,
+  "consistency_summary_sim": 0.724,
+  "consistency_issue_count_diff": 0.333,
+  "consistency_pairs": 3,
+  "agreement": {
+   "baseline_issue_recall": 0.111,
+   "issue_precision_vs_baseline": 0.097,
+   "n_compared": 6
+  },
+  "latency_mean_s": 202.882,
+  "latency_p50_s": 204.4,
+  "latency_p90_s": 250.95,
+  "prompt_tokens_mean": 2422.333,
+  "completion_tokens_mean": 928.5,
+  "gen_tokens_per_s": 4.718,
+  "cost_per_section_usd": {
+   "laptop_electricity_usd": 0.000906,
+   "cpu_server_usd": 0.007721,
+   "gpt4omini_equiv_usd": 0.00092
+  },
+  "model_key": "qwen3-4b"
+ }
+]

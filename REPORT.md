@@ -32,6 +32,11 @@ comes from stored outputs (`results/raw/`) and can be recomputed with `python be
   tokens per second, and a review is ~850 tokens. The cost case for local models is privacy, offline use and no
   per-token bill, not price per review on CPU.
 
+- **Repeatability:** the service is deterministic by default. The same section gave byte-identical reviews
+  25/25 times (10/10 for a long section) without the cache, and 25/25 with it (section 5).
+- **Chemistry/materials (Scivalon's focus):** on 3 extra sections Qwen3-4B's quotes drop to 71.8% exact (vs 92.7%
+  for GPT-4o mini) because it rewrites chemical notation. This is the clearest quality gap for that domain.
+
 **Recommendation.** Use Qwen3-4B-Instruct-2507 (Q4_K_M) where data must stay local, the hardware already
 exists and minutes per section are acceptable (overnight batches, privacy-sensitive manuscripts). Keep GPT-4o mini
 (or its Batch API, at half price) where cost per review is the main criterion. To actually reach −80%, the work
@@ -99,6 +104,31 @@ next to planted-flaw recall and the failure analysis.
 About a third of GPT-4o mini's issues are also raised by Qwen3-4B (0.34), and 28% of Qwen3-4B's issues are also
 in the baseline review. Low agreement doesn't mean either is wrong: both models find different, often valid,
 problems (see the judge's coverage scores, which are low for every model).
+
+### Chemistry and materials sections (Scivalon's focus)
+
+Three extra sections from two recent open-access papers, both runs at the benchmark settings (temperature 0.2,
+2 runs, `data/benchmark/chem_v1.jsonl`, `results/chem/`): the experimental/computational details of a molecular
+crystal electrolyte paper (2611.35418; MLIP, NEB and MD settings), and the results and discussion of an
+electrolyte-additive discovery paper (2611.40689; Li-metal battery chemistry, ΔE values, Spearman ρ). No planted
+flaws, so this measures quote accuracy, consistency, speed and cost, not recall.
+
+| Model | Valid | Quotes exact | Near-miss | Fabricated | Exact after repair | Issue overlap between runs | s/section | Cost/section |
+|---|---|---|---|---|---|---|---|---|
+| gpt-4o-mini | 6/6 | **92.7%** | 7.3% | 0% | **100%** | 0.17 | 9.8 | $0.00081 (API) |
+| qwen3-4b | 6/6 | 71.8% | 12.8% | 7.7% | 84.6% | **0.54** | 203 | $0.00091 (laptop) / $0.0077 (server) |
+
+- **Chemistry is harder for Qwen3-4B's quotes:** 71.8% exact vs 94.7% on the main set. The misses come from
+  chemical notation. The model rewrites `ΔE_red(Li+)≥1.5 V` or the LaTeX `\mathrm{Li}^{+}` form, drops a word
+  from a long sentence, or once uses the paper title as a quote. GPT-4o mini copies such notation more faithfully.
+  Every non-exact quote was detected; repair fixes the near-misses but not the 7.7% fabricated ones.
+- The issues raised are substantive and specific in both models (for example "MLIP fine-tuned on 3,008 PBE+D3
+  configurations is presented without validation", "LUMO energy barely tracks CE gains, ρ=0.18"). No judge was
+  run on these sections.
+- Qwen3-4B is again more consistent between runs (0.54 vs 0.17 issue overlap). Numbers rest on 3 sections × 2 runs.
+- Recommendation for Scivalon's chemistry use: keep quote verification on (it already is), and treat
+  chemical-notation quotes as the main weak point to fix next: normalise sub/superscripts and Unicode vs LaTeX
+  notation before comparing, and add chemistry text to any fine-tuning data.
 
 ### Speed and cost
 
@@ -184,7 +214,36 @@ quiet methodological flaws. That needs a stronger model or fine-tuning (section 
 
 ## 5. Repeatability
 
-*Filled in when the 25× test finishes (see `results/repeatability/report.md`).*
+Kickoff requirement: analysing the same section 25 times must give the same output. Two separate questions:
+
+**Service repeatability (same input, same settings).** The service now defaults to temperature 0 (greedy
+decoding), seed 0, a fixed prompt version and one model file. In this mode the llama.cpp state is reset before
+every call, so earlier requests can't influence the next. A result cache (`cache/`, keyed by a SHA-256 of
+text + title + section name + model file + prompt version + all settings) returns the saved review for a
+repeated input, with `meta.cached = true`. Test (`bench/repeatability_test.py`, `results/repeatability/report.md`),
+Qwen3-4B. "Identical" means the review JSON is byte-for-byte equal:
+
+| Section | Chunks | Cache off: identical | Cache on: identical | Cache hits | s/call, off → on |
+|---|---|---|---|---|---|
+| 2612.01930 discussion & limitations | 1 | **25/25** | **25/25** | 24 of 25 | 109 → 4.4* |
+| 2612.03912 results | 1 | **25/25** | **25/25** | 24 of 25 | 164 → 6.4* |
+| 2611.35482 results & discussion (long) | 2 | **10/10** | **25/25** | 24 of 25 | 334 → 13.7* |
+
+\* Average over 25 calls, including the first, which runs the model. A cache hit itself takes milliseconds.
+
+The long section got 10 uncached runs instead of 25 to fit the time budget: 25 would have taken ~2.3 hours of CPU.
+**Result: 25/25 (10/10 for the long section) even without the cache.** Greedy decoding on the same CPU, with the
+same llama.cpp build and model file, is deterministic. The cache then makes it independent of those conditions
+too: another CPU type, another llama.cpp version or thread count could change floating-point rounding and so the
+output, but a cached review never changes.
+
+**Model stability across seeds (an honest limitation).** Determinism means *the same settings give the same
+answer*. It doesn't mean the answer is *the* answer. In the benchmark, runs with different seeds at temperature
+0.2 shared only about 62% of their issues (issue overlap F1 0.62 for Qwen3-4B; 0.45 for GPT-4o mini). So the
+deterministic review is one sample of what the model could say. Any single review can miss an issue that another
+seed would have raised. Fixing the seed hides that variation from the user; it doesn't remove it. Ways to reduce
+it: merge reviews from several seeds (costs N times the time), a stronger or fine-tuned model, and the
+rule-based checks, which are deterministic by construction.
 
 ## 6. Long sections and fallbacks
 
