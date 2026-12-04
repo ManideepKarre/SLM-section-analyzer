@@ -21,10 +21,8 @@ Can a small model on a normal computer cut the cost of these reviews by at least
   time, and an independent AI judge rated its reviews higher. But it raises more points that are simply wrong
   (mostly "X is missing" when the paper does say X), and it catches fewer hidden problems.
 - It takes about **3 minutes per section** on a normal processor; GPT-4o mini takes 8 seconds. Because GPT-4o
-  mini is so cheap, even the electricity for those 3 minutes costs about 1.5 times GPT-4o mini's fee. On a
-  rented server it costs about 12 times more.
-- If the program runs **on the customer's own computer**, Scivalon itself pays **about $0 per review**. The
-  customer pays a fraction of a cent in electricity and waits about 3 minutes.
+  mini is running online using cloud storage.
+- If the program runs **on the customer's own computer**, Scivalon itself pays **about $0 per review**.
 
 ## Five key numbers
 
