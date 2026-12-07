@@ -53,15 +53,54 @@ class AnalyzeRequest(BaseModel):
     seed: int = 0
 
 
+def _safe_default_model() -> str | None:
+    try:
+        return load_models().get("default_model")
+    except Exception:
+        return None
+
+
+def _explain(exc: Exception) -> dict:
+    """Turn a setup/runtime failure into a message a tester can act on, instead of a bare 500."""
+    key = os.environ.get("SLM_MODEL") or _safe_default_model()
+    msg, kind = str(exc), type(exc).__name__
+    if isinstance(exc, ModuleNotFoundError) and "llama_cpp" in msg:
+        fix = (f"Model '{key}' needs llama-cpp-python, which is not installed. Either install it "
+               "(pip install llama-cpp-python) and run `python scripts/download_models.py qwen3-4b`, or use Ollama: "
+               "`ollama pull qwen3:4b-instruct-2507-q4_K_M` and start the service with SLM_MODEL=ollama-qwen3-4b.")
+    elif "does not exist" in msg or isinstance(exc, FileNotFoundError):
+        fix = (f"The model file for '{key}' is missing. Run `python scripts/download_models.py {key}`, "
+               "or use Ollama with SLM_MODEL=ollama-qwen3-4b.")
+    elif isinstance(exc, KeyError):
+        fix = f"SLM_MODEL='{key}' is not a key in configs/models.yaml (for example qwen3-4b or ollama-qwen3-4b)."
+    elif kind in ("ConnectError", "ConnectTimeout"):
+        fix = ("The service could not reach Ollama. Start Ollama (or set SLM_OLLAMA_URL to its address) "
+               "and check with `ollama list`.")
+    elif kind == "HTTPStatusError" and "404" in msg:
+        fix = "Ollama does not have this model. Pull it first: `ollama pull qwen3:4b-instruct-2507-q4_K_M`."
+    else:
+        fix = "See the service console for the full error."
+    return {"error": "the model is not available", "model": key, "cause": f"{kind}: {msg}", "fix": fix}
+
+
 @app.get("/health")
 def health():
+    """'ok' only when the model is loaded and usable; otherwise says why and how to fix it."""
+    try:
+        with _lock:
+            _analyzer()
+    except Exception as exc:
+        return {"status": "error", **_explain(exc)}
     return {"status": "ok", "model": _state.get("model_key")}
 
 
 @app.post("/analyze")
 def analyze(req: AnalyzeRequest):
-    with _lock:
-        out = _analyzer().analyze(req.text, title=req.title, section_name=req.section_name, seed=req.seed)
+    try:
+        with _lock:
+            out = _analyzer().analyze(req.text, title=req.title, section_name=req.section_name, seed=req.seed)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=_explain(exc)) from exc
     if not out["ok"]:
         raise HTTPException(status_code=502, detail={"error": "model returned no valid review", "meta": out["meta"]})
     for a in out["meta"]["attempts"]:

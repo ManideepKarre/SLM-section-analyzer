@@ -504,9 +504,19 @@
       const raw = await r.text();
       let d; try { d = JSON.parse(raw); } catch (_) { d = { detail: raw }; }
       if (!r.ok || !d.review) {
-        $("error").innerHTML = "<h2>The analysis failed</h2><p>The service answered with status " + r.status +
-          ". This happens when the model returns no valid review; the details below come straight from the service.</p><pre>" +
-          esc(JSON.stringify(d, null, 2)) + "</pre>";
+        const det = (d && typeof d.detail === "object") ? d.detail : {};
+        let why;
+        if (r.status === 503 && det.fix) {
+          why = "The model is not available on the server, so no review could be made.</p><p><b>How to fix it:</b> " + esc(det.fix);
+        } else if (r.status === 502) {
+          why = "The model ran but did not return a valid review, even after retrying.";
+        } else if (r.status === 422) {
+          why = "The request was rejected (for example the section is too short).";
+        } else {
+          why = "The service hit an unexpected error. Its console log has the full details.";
+        }
+        $("error").innerHTML = "<h2>The analysis failed</h2><p>The service answered with status " + r.status + ". " +
+          why + "</p><p>Details from the service:</p><pre>" + esc(JSON.stringify(d, null, 2)) + "</pre>";
         show("error");
       } else {
         render(d, text, title, sec);
