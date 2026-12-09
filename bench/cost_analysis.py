@@ -4,6 +4,14 @@ Writes results/cost_analysis.md: cost per 1,000 sections for each model under ea
 the GPT-4o mini baseline, and how fast a local model would need to be to reach an 80% cost cut.
 
   python bench/cost_analysis.py
+
+WHY THIS FILE
+    Scivalon's goal is at least 80% lower cost than GPT-4o mini. This script turns the measured times and token
+    counts into money, for two realistic ways of running a local model:
+      - on a laptop the user already owns: the only extra cost is the electricity while the CPU works
+      - on a rented cloud CPU server: you pay per hour the server runs
+    It also works backwards: how many seconds may one review take at most to reach the 80% target? That number
+    shows how far the small model is from the goal and what faster hardware would have to achieve.
 """
 from __future__ import annotations
 
@@ -19,6 +27,8 @@ def main():
     res = {r["model"]: r for r in json.loads((ROOT / "results/summary.json").read_text())}
     pricing = yaml.safe_load((ROOT / "configs/models.yaml").read_text())["pricing"]
     loc = pricing["local"]
+    # The baseline cost per section: measured from real GPT-4o mini calls if we have them; otherwise estimated by
+    # pricing the small model's token counts at GPT-4o mini prices (and the report says which one was used).
     base = res.get("gpt-4o-mini")
     if base:
         base_cost = base["cost_per_section_usd"]["api_usd"]
@@ -26,9 +36,11 @@ def main():
     else:
         base_cost = res["qwen3-4b"]["cost_per_section_usd"]["gpt4omini_equiv_usd"]
         src = "estimate from local token counts (no baseline run yet)"
-    target = base_cost * 0.2
+    target = base_cost * 0.2  # an 80% cut = paying at most 20% of the baseline
     usd_per_kwh = loc["electricity_eur_per_kwh"] * loc["eur_to_usd"]
     # seconds per section at which each scenario reaches the 80% target
+    # (cost per second x seconds = target, so seconds = target / cost per second;
+    #  laptop cost per second = watts / 3.6e6 kWh per watt-second x price per kWh; server = price per hour / 3600)
     s_laptop = target / (loc["laptop_extra_watts"] / 3.6e6 * usd_per_kwh)
     s_server = target / (loc["cpu_server_usd_per_hour"] / 3600)
 

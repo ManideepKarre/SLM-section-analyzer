@@ -7,7 +7,23 @@
 <!-- Single static page, no frameworks and no external requests (works offline).
      Served by slm_analyzer/service.py at "/"; it calls POST /analyze on the same service.
      Hosted separately (e.g. Netlify), point it at the backend with ?api=https://your-backend.example
-     or by setting SLM_API_BASE in frontend/config.js. -->
+     or by setting SLM_API_BASE in frontend/config.js.
+
+     WHAT THE PAGE DOES
+       Left side: the user pastes a section (and optionally the paper title and section name).
+       Right side: the review. Every strength and issue is a card; its quote is highlighted in the section text.
+       Clicking a card jumps to its quote in the text, and clicking a highlight jumps to its card, so the reader can
+       check each point against the paper in one click. Each card also says whether its quote was verified.
+
+     WHY IT IS BUILT THIS WAY
+       - One file, plain HTML/CSS/JavaScript, no frameworks: nothing to install or build, it works offline, and
+         anyone can read the whole page. Scivalon can copy the parts they like into their own product.
+       - The page never trusts the model blindly: the quote status comes from the server's code check, and the
+         page shows it in words ("Quote verified in text" / "Quote not found in the text").
+       - The page has four states (empty, loading, error, result); only one is visible at a time (see show()).
+
+     The <style> block below sets the look: colours are defined once as variables in :root (for example --accent)
+     and reused, so the whole colour scheme can be changed in one place. -->
 <style>
   :root {
     --paper: #f5f2eb;
@@ -286,12 +302,19 @@
 <script>
   // Backend address: same origin by default; ?api=... or window.SLM_API_BASE for a separately hosted frontend.
   const API_BASE = (new URLSearchParams(location.search).get("api") || window.SLM_API_BASE || "").replace(/\/$/, "");
+// Everything below is wrapped in a function so its variables do not leak into the rest of the page.
+// "use strict" makes the browser report common mistakes instead of silently ignoring them.
 (function () {
   "use strict";
+  // $("id") = shortcut for finding an element on the page by its id.
   const $ = (id) => document.getElementById(id);
-  const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // esc() makes text safe to insert as HTML: the paper text and the model output are shown as text, never run as
+  // code (protects against a section that happens to contain an HTML script tag or similar).
+  const esc =(t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+  // Quote statuses from the server (see slm_analyzer/quotes.py) that mean "the words really are in the text".
   const VERIFIED = ["exact", "elided", "format_only"];
+  // What to show under each card for each quote status: [colour class, text]. ok = green, near = amber, bad = red.
   const STATUS_TEXT = {
     exact: ["ok", "✓ Quote verified in text"],
     elided: ["ok", "✓ Quote verified (shortened with …)"],
@@ -357,6 +380,10 @@
   }
 
   // ---------- rendering ----------
+  // render(): draw a finished review. Steps: (1) number the issues (major first) and strengths (S1, S2 ...);
+  // (2) find each quote in the original text; (3) wrap each found quote in a <mark> highlight with its number;
+  // (4) build one card per point, with its quote status in words; (5) show the summary bar with counts.
+  // It uses the quote check AFTER repair when there is one, because that is the text the user actually sees.
   function render(d, text, title, sectionName) {
     const review = d.review;
     const qc = d.quote_check_after_repair || d.quote_check || { details: [], counts: {}, total: 0 };
@@ -446,6 +473,10 @@
   }
 
   // ---------- linking cards and highlights ----------
+  // focusRef: mark one card as active and bring its partner into view. Called from a card ("card") or from a
+  // highlight in the text ("mark"). On wide screens the text panel scrolls by itself so the quote is centred; on
+  // narrow screens (phones) the whole page scrolls instead. The "flash" class briefly animates the highlight so
+  // the eye finds it. Keyboard users can do the same with Enter or Space (accessibility).
   function focusRef(ref, from) {
     document.querySelectorAll(".card.active").forEach((c) => c.classList.remove("active"));
     const c = document.querySelector('.card[data-ref="' + ref + '"]');
@@ -475,6 +506,7 @@
   $("doc-text").addEventListener("click", (e) => { const m = e.target.closest("[data-ref]"); if (m) focusRef(m.dataset.ref, "mark"); });
 
   // ---------- states ----------
+  // show("loading") etc.: make exactly one of the four panels visible and hide the others.
   function show(which) {
     ["empty", "loading", "error", "result"].forEach((id) => { $(id).hidden = id !== which; });
   }
@@ -484,9 +516,13 @@
     $("text").focus();
   });
 
+  // ---------- sending the section to the service ----------
+  // When the user presses Analyze: check the length here first (the server would reject it anyway, this is just
+  // faster), show a running clock while waiting (a review can take minutes on a CPU, so the user sees it is still
+  // working), send the text to POST /analyze, then show the review or a clear error.
   let timer = null;
   $("form").addEventListener("submit", async (e) => {
-    e.preventDefault();
+    e.preventDefault();  // stop the browser's default form behaviour (reloading the page)
     const text = $("text").value, title = $("title").value.trim(), sec = $("sec").value.trim();
     if (text.trim().length < 50) {
       $("error").innerHTML = "<h2>Section too short</h2><p>Please paste at least 50 characters of a paper section.</p>";

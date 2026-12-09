@@ -1,4 +1,10 @@
-"""The service must explain setup failures (missing engine, model file, Ollama) instead of a bare 500."""
+"""The service must explain setup failures (missing engine, model file, Ollama) instead of a bare 500.
+
+Why: reviewers testing the web service once got only "Internal Server Error". These tests make sure each common
+setup problem now returns status 503 with a message saying how to fix it, and that /health reports it too.
+How: `monkeypatch` temporarily replaces build_backend with a function that raises the error we want to test,
+so no real model or Ollama is needed. TestClient calls the web service directly, without starting a server.
+"""
 import pytest
 
 pytest.importorskip("fastapi")
@@ -11,6 +17,7 @@ TEXT = "We measured each sample three times at room temperature with a calibrate
 
 @pytest.fixture
 def client(monkeypatch):
+    """A test client with a clean service state (no loaded model) and the cache switched off, for every test."""
     service._state.clear()
     monkeypatch.setenv("SLM_CACHE", "off")
     yield TestClient(service.app, raise_server_exceptions=False)
@@ -18,6 +25,7 @@ def client(monkeypatch):
 
 
 def _broken(exc):
+    """Make a replacement for build_backend that always raises `exc` (simulates the setup problem)."""
     def build(_cfg):
         raise exc
     return build

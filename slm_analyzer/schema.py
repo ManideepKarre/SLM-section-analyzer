@@ -5,6 +5,12 @@ The same schema is used three ways:
 2. As a JSON Schema, passed to llama.cpp / Ollama / OpenAI so the decoder is
    *forced* to emit valid JSON of this shape ("constrained decoding").
 3. As documentation of the API response.
+
+WHY A FIXED SHAPE
+    Scivalon's product needs to display the review in its own interface, so every review must have the same
+    fields in the same format: a summary, a list of strengths, a list of issues (each with a severity and a
+    suggestion) and a list of improvements. Free text would be impossible to display reliably. Each strength
+    and issue must also carry a quote, so the reader can see where in the paper the point comes from.
 """
 from __future__ import annotations
 
@@ -13,6 +19,10 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+# The classes below are Pydantic models: Python descriptions of the review. When a model's JSON is loaded with
+# SectionReview.model_validate(...), Pydantic checks every field and type and raises an error if anything is
+# missing or wrong. The `description` texts also tell the model what each field should contain.
+
 class Strength(BaseModel):
     point: str = Field(description="One specific strength of this section.")
     quote: str = Field(description="Exact sentence or phrase copied verbatim from the section that supports the point.")
@@ -20,6 +30,8 @@ class Strength(BaseModel):
 
 class Issue(BaseModel):
     point: str = Field(description="One specific problem in this section.")
+    # Only two levels, on purpose: "major" = could change the paper's conclusions, "minor" = worth fixing.
+    # More levels made small models assign them almost at random.
     severity: Literal["major", "minor"]
     quote: str = Field(description="Exact text copied verbatim from the section where the problem appears.")
     suggestion: str = Field(description="Concrete fix for this problem.")
@@ -40,6 +52,11 @@ class SectionReview(BaseModel):
 # verbatim prefix of the source, so it stays "exact". llama-cpp-python's own JSON-schema->grammar converter
 # expands maxLength into a grammar too deeply nested to load, so for llama.cpp we use the hand-written GBNF
 # grammar REVIEW_GBNF below (same shape and limits, using GBNF {m,n} repetition).
+# The limits used below, and why:
+#   quotes and points: at most 300 characters (one or two sentences; enough to locate the spot in the paper)
+#   suggestions: at most 400 characters; summary: at most 800 characters (2-4 sentences)
+#   1-3 strengths, 1-5 issues, 1-4 improvements: a focused review that fits the token budget and the screen.
+#   "minItems": 1 forces the model to say at least one thing in each list instead of leaving it empty.
 QUOTE_MAX = 300
 _STRENGTH = {
     "type": "object",
@@ -73,7 +90,12 @@ JSON_SCHEMA: dict = {
 
 
 def strip_limits(schema):
-    """Copy of a schema without length/count limits, for APIs whose strict mode rejects those keywords."""
+    """Copy of a schema without length/count limits, for APIs whose strict mode rejects those keywords.
+
+    OpenAI's strict mode does not accept maxLength/maxItems, and Ollama becomes very slow with them. Those
+    backends get the schema without limits; the token limit and the prompt still keep the answer short.
+    The function walks through the nested dicts and lists and drops only those four keys.
+    """
     if isinstance(schema, dict):
         return {k: strip_limits(v) for k, v in schema.items() if k not in ("maxLength", "minLength", "maxItems", "minItems")}
     if isinstance(schema, list):
@@ -82,6 +104,14 @@ def strip_limits(schema):
 
 
 # GBNF grammar equivalent to JSON_SCHEMA (with its limits) for llama.cpp.
+# How to read it: each line "name ::= ..." defines what text is allowed at that point. While the model writes,
+# llama.cpp only lets it choose next tokens that still fit these rules, so the result is always valid JSON in
+# our shape. For example:
+#   root       = the whole object: "summary", then "strengths", "issues", "suggested_improvements", in that order
+#   {0,2}      = the part before may repeat 0 to 2 more times (so 1-3 strengths in total)
+#   str300     = a JSON string of 1 to 300 characters
+#   char       = any character except a raw quote, backslash or control character, or a valid escape like \n
+#   ws         = up to 10 spaces/tabs/newlines (limited so the model cannot "stall" by writing endless spaces)
 REVIEW_GBNF = r"""
 root ::= "{" ws "\"summary\"" ws ":" ws str800 "," ws "\"strengths\"" ws ":" ws strengths "," ws "\"issues\"" ws ":" ws issues "," ws "\"suggested_improvements\"" ws ":" ws imps ws "}"
 strengths ::= "[" ws strength (ws "," ws strength){0,2} ws "]"

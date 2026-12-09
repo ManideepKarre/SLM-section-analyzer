@@ -12,6 +12,12 @@ Metrics per variant:
 - quotes exact %: strict exact, and exact-or-format-only, for the model's own quotes (raw, before repair)
 - issues per review, rule-added issues per review, major issues per review
 - seconds per section (sum of all model calls for that section)
+
+WHY A TUNING SET AND A HELD-OUT SET
+    The improvements (v4 prompt, rules) were designed while looking at the tuning set, so they are bound to look
+    good there. The held-out set was built only AFTER v4 was frozen, with different wording, so it shows how the
+    improvement works on text it has never seen. That is the honest number. (In the report: 5/8 -> 8/8 on the
+    tuning set, but only 0/12 -> 2/12 on held-out text.)
 """
 from __future__ import annotations
 
@@ -29,12 +35,14 @@ from slm_analyzer.quotes import verify_review  # noqa: E402
 
 
 def load(p: Path) -> list[dict]:
+    """Read a raw results file; an empty list if that variant has not been run yet."""
     if not p.exists():
         return []
     return [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
 def items_of(p: Path) -> dict:
+    """Read a benchmark set into {section id: section}."""
     return {json.loads(l)["id"]: json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()}
 
 
@@ -62,7 +70,9 @@ def raw_quotes(review: dict) -> dict:
 
 
 def summarise(recs: list[dict], items: dict, derive_model_only: bool = False) -> dict | None:
-    recs = [r for r in recs if r["item_id"] in items]
+    """All numbers for one variant: planted flaws found, quote accuracy, issues per review, time per section.
+    derive_model_only=True first removes what the rules added, to get the "v4 prompt only" numbers."""
+    recs =[r for r in recs if r["item_id"] in items]
     if not recs:
         return None
     flaws = found = major = 0
@@ -105,6 +115,7 @@ def main():
     held_items = items_of(ROOT / "data/benchmark/heldout_v1.jsonl")
     T, H = ROOT / "results/improve/tuning", ROOT / "results/improve/heldout"
     v3_tune = [r for r in load(ROOT / "results/raw/qwen3-4b.jsonl") if r["run"] == 0]
+    # Each block = one data set; each line inside = (name in the table, raw results, derive "prompt only"?).
     variants = [
         ("Tuning set (16 sections, 4 seeded)", tune_items, [
             ("v3 original prompt (run 0)", v3_tune, False),

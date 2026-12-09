@@ -1,4 +1,7 @@
 # Frontend on Netlify: the same single demo page, calling the backend set in frontend/config.js.
+# Why: Netlify hosts static web pages for free, but cannot run a 2.5 GB model. So the page is hosted there and the
+# model runs on a separate backend (for example Railway, built from the Dockerfile).
+# build.command copies the demo page into frontend/ as index.html; publish = the folder Netlify puts online.
 [build]
   command = "cp slm_analyzer/static/demo.html frontend/index.html"
   publish = "frontend"

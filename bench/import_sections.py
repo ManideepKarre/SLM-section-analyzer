@@ -5,6 +5,10 @@ Each file in the folder is one section, named  <paper_id>__<section name>.txt  (
 Writes data/sections/<id>.json and a benchmark set file you can pass to run_bench.py --set.
 
   python bench/import_sections.py --folder path/to/sections --out data/benchmark/curated_v1.jsonl
+
+Why: Scivalon has its own papers (mostly chemistry). Plain .txt files are the simplest format anyone can produce,
+so this script lets their sections be run through exactly the same benchmark as our arXiv sections, with no code
+changes. The file name carries the paper id and the section name, so no extra spreadsheet is needed.
 """
 from __future__ import annotations
 
@@ -23,12 +27,14 @@ def main():
     a = ap.parse_args()
     items = []
     for f in sorted(Path(a.folder).glob("*.txt")):
+        # "smith2026__Methods.txt" -> paper "smith2026", section "Methods"
         paper, _, section = f.stem.partition("__")
         text = f.read_text(encoding="utf-8").strip()
         title = paper
         if text.lower().startswith("title:"):
             first, _, text = text.partition("\n")
             title, text = first.split(":", 1)[1].strip(), text.strip()
+        # Section id: lower-case, with anything that is not a letter or digit replaced by "-" (safe as a file name).
         sid = f"{paper}__{re.sub(r'[^a-z0-9]+', '-', (section or 'section').lower()).strip('-')}"
         s = {"id": sid, "paper_id": paper, "paper_title": title, "section_name": section or "Unknown", "text": text,
              "n_chars": len(text), "source_url": str(f.name), "license_note": "supplied by the user"}

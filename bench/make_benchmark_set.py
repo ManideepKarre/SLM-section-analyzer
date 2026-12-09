@@ -3,6 +3,11 @@
 Planted ("seeded") flaws give an OBJECTIVE quality signal that does not depend on a baseline model:
 we know exactly which sentence is wrong, so we can check whether a model flags it.
 Output: data/benchmark/set_v1.jsonl (one item per line).
+
+Why "frozen": every model must be tested on exactly the same texts, or the comparison is unfair. The set is
+built once by this script (with a fixed random seed) and then never changed.
+Why natural AND seeded sections: natural sections show how models behave on real papers; seeded copies contain
+known problems, so we can measure objectively whether a model finds real flaws.
 """
 from __future__ import annotations
 
@@ -14,6 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SEC = ROOT / "data" / "sections"
 OUT = ROOT / "data" / "benchmark" / "set_v1.jsonl"
 
+# The 12 real sections used as they are: a mix of introduction, methods, results and discussion from 5 papers,
+# so the benchmark covers every section type the product will see.
 NATURAL = [
     "2612.03912__introduction", "2612.03912__results", "2612.03912__discussion",
     "2611.38426__methods", "2611.38426__results",
@@ -39,7 +46,9 @@ SEEDED = {  # section -> two flaw types to plant
 
 
 def plant(text: str, sentences: list[str], rng: random.Random) -> str:
-    paras = text.split("\n\n")
+    """Add each flaw sentence at the end of a randomly chosen paragraph (random place, so models cannot learn
+    that flaws are always at the start or the end)."""
+    paras =text.split("\n\n")
     for s in sentences:
         i = rng.randrange(len(paras))
         paras[i] = paras[i].rstrip() + " " + s
@@ -47,7 +56,7 @@ def plant(text: str, sentences: list[str], rng: random.Random) -> str:
 
 
 def main():
-    rng = random.Random(42)
+    rng = random.Random(42)  # fixed seed: running the script again gives exactly the same set
     OUT.parent.mkdir(parents=True, exist_ok=True)
     items = []
     for sid in NATURAL:

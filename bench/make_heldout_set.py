@@ -6,6 +6,13 @@ Rules for honesty:
   without checking them against the rule patterns. Nothing in the analyzer is changed after this set exists,
   except logged bug fixes.
 Output: data/benchmark/heldout_v1.jsonl
+
+Why a held-out set: if you improve a system while looking at a test set, you end up fitting that test set, and
+the improvement looks bigger than it really is. A set that did not exist while the improvement was being made
+is the fair test. That is the same reason exams use questions the students have not seen.
+Two kinds of planted flaws: insertions (a bad sentence is added) and deletions (an important number, such as a
+growth rate, is removed from an existing sentence). Deletions are harder, because nothing "wrong" is visible;
+the reviewer must notice that something is missing.
 """
 from __future__ import annotations
 
@@ -54,6 +61,7 @@ def main():
         s = json.loads((SEC / f"{sid}.json").read_text(encoding="utf-8"))
         text, seeded = s["text"], []
         for old, new, kind in dels:
+            # Stop with an error if the sentence is not found, instead of silently planting nothing.
             assert old in text, (sid, old)
             text = text.replace(old, new)
             seeded.append({"type": kind, "sentence": new, "how": "deletion"})

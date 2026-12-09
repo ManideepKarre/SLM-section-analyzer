@@ -1,3 +1,14 @@
+# Project settings in the standard Python format. It names the package, the oldest Python version it supports,
+# and the libraries it needs. What each library is for:
+#   llama-cpp-python  runs the GGUF model files on the CPU
+#   pydantic          checks that every review has the right fields and types
+#   rapidfuzz         fast fuzzy text matching (quote checking, matching issues)
+#   fastapi, uvicorn  the web service and the server that runs it
+#   httpx             sends HTTP requests (Ollama, OpenAI, downloading papers)
+#   pyyaml            reads configs/models.yaml
+#   beautifulsoup4, lxml  read the arXiv HTML pages when building the benchmark
+#   scikit-learn      TF-IDF similarity of summaries (consistency metric)
+#   huggingface_hub   downloads the model files
 [project]
 name = "slm-section-analyzer"
 version = "0.1.0"
@@ -5,9 +16,11 @@ requires-python = ">=3.10"
 dependencies = ["llama-cpp-python>=0.3", "pydantic>=2", "rapidfuzz>=3", "fastapi", "uvicorn", "httpx",
   "pyyaml", "beautifulsoup4", "lxml", "scikit-learn", "huggingface_hub"]
 
+# pytest settings: find the tests in tests/ and let them import slm_analyzer from the project folder.
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
 
+# Include the demo web page when the package is installed (it is not a .py file, so it must be listed).
 [tool.setuptools.package-data]
 slm_analyzer = ["static/*.html"]

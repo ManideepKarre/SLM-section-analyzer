@@ -2,6 +2,11 @@
 highlighted. Meant for manual review of quality and failure cases (open it in any browser, no server needed).
 
   python bench/make_viewer.py
+
+Why: numbers alone can hide problems (a review can have exact quotes and still say something wrong). This page
+puts every model's review of the same section side by side, with the section text and the planted flaws, so a
+person can read and compare them. Quotes are coloured by the quote check (green = exact, red = made up), so
+wrong quotes stand out immediately. It is a single HTML file, so it can be opened or sent without any server.
 """
 from __future__ import annotations
 
@@ -14,15 +19,19 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from slm_analyzer.quotes import check_quote  # noqa: E402
 
+# Background colour per quote class: green = exact, yellow = right words but formatting/ellipsis,
+# orange = almost right, red = made up or too short.
 COLORS = {"exact": "#e5f4e4", "format_only": "#f9eeda", "elided": "#f9eeda", "near_miss": "#f9ece7",
           "fabricated": "#fbebeb", "too_short": "#fbebeb"}
 
 
 def esc(s):
+    """Make text safe to put inside HTML (so "<" in a paper is shown as text, not read as a tag)."""
     return html.escape(str(s or ""))
 
 
 def render_review(rv: dict, src: str) -> str:
+    """One review as HTML. Quotes are shown as the model wrote them (before repair), coloured by their check."""
     def q(item):
         orig = item.get("quote_original", item["quote"])
         st = check_quote(orig, src)["status"]
@@ -41,7 +50,8 @@ def render_review(rv: dict, src: str) -> str:
 
 
 def main():
-    items = [json.loads(l) for l in (ROOT / "data/benchmark/set_v1.jsonl").read_text(encoding="utf-8").splitlines() if l]
+    """Collect run 0 of every model for every section and write one page with a column per model."""
+    items =[json.loads(l) for l in (ROOT / "data/benchmark/set_v1.jsonl").read_text(encoding="utf-8").splitlines() if l]
     runs = {}
     for f in sorted((ROOT / "results/raw").glob("*.jsonl")):
         for l in f.read_text(encoding="utf-8").splitlines():

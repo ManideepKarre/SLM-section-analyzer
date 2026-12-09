@@ -6,6 +6,13 @@ offline and costs nothing). Also counts how often each fallback step was needed 
 Writes results/fallback/report.md and results/fallback/runs.jsonl.
 
   python bench/fallback_test.py            # add --no-model to only count benchmark usage
+
+WHY THIS TEST
+    The analyzer promises that when the small model fails, it retries or hands the section to another model.
+    Failures are rare with real models, so we force them with fake broken models and watch what happens. Each row
+    of the report shows the full "attempt trail" (which model was called and what went wrong), so a reader can see
+    the fallback chain working step by step. The second table counts how often these steps were needed in the
+    real benchmark, which shows how much the fallbacks matter in practice.
 """
 from __future__ import annotations
 
@@ -30,7 +37,8 @@ CASES = [  # (name, broken mode, constrained, fallback_quote_threshold)
 
 
 def benchmark_usage() -> list[str]:
-    L = ["| Raw file | Calls | Truncation retries | Grammar retries (fallback 1) | Escalations (fallback 2) | Failed after all fallbacks | Chunked sections |",
+    """Count, per raw results file, how often each recovery step was used in the real benchmark runs."""
+    L =["| Raw file | Calls | Truncation retries | Grammar retries (fallback 1) | Escalations (fallback 2) | Failed after all fallbacks | Chunked sections |",
          "|---|---|---|---|---|---|---|"]
     for f in sorted(glob.glob(str(ROOT / "results/raw/*.jsonl"))) + sorted(glob.glob(str(ROOT / "results/improve/*/*.jsonl"))):
         R = [json.loads(l) for l in open(f, encoding="utf-8") if l.strip()]

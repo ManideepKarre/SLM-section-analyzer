@@ -21,10 +21,27 @@ from rapidfuzz import fuzz
 from .prompts import section_type
 from .quotes import normalize
 
+# Same quote length limit as the review schema (schema.QUOTE_MAX), so rule findings look like model findings.
 MAX_QUOTE = 300
 
+# Sentence splitter: split at a space that follows . ! or ? AND is followed by a capital letter or bracket.
+# Requiring the capital letter avoids splitting at "e.g. the" or "Fig. 3".
 _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z(\[])")
 
+# ---- The patterns (regular expressions). Each one finds a kind of wording; \b means "word boundary". ----
+# OVERCLAIM: words that claim more certainty than experiments usually give ("proves", "clearly demonstrates",
+#            "ready for commercial use", "superior to all", "breakthrough" ...).
+# THEORY:    mathematical papers legitimately "prove" theorems; if a sentence talks about a theorem/lemma we do
+#            not flag "prove" as overclaiming.
+# CAUSAL + CORREL: a sentence that says "correlated/associated" AND "causes/leads to" draws a causal conclusion
+#            from a correlation.
+# SINGLE_RUN: the result comes from one run/seed/replicate, so nobody knows how much it varies.
+# TEST_TUNING: settings were tuned or chosen on the test set ("data leakage"), which makes results look better.
+# EXCLUSION: data were removed because they did not fit the expected result.
+# PROCESS + TEMP + TIME: a lab step (annealed, dried, stirred ...) whose sentence gives no temperature or time,
+#            so the step cannot be repeated by another lab.
+# RESULT_VERB + NUMBER + UNCERTAINTY: a result sentence with a number ("improved by 12.5%") but no error bars,
+#            standard deviation, confidence interval or p-value.
 OVERCLAIM = re.compile(
     r"\b(proves?|proven|proof that|conclusive(ly)?|undoubtedly|unquestionabl[ey]|definitive(ly)?|"
     r"clearly (shows?|demonstrates?|establish(es)?|proves?)|guarantee[sd]?|"
@@ -56,6 +73,8 @@ UNCERTAINTY = re.compile(r"(±|\\pm|\+/-|\bstd\b|standard deviation|standard err
 
 
 def sentences(text: str) -> list[str]:
+    """Split the section into sentences (paragraph by paragraph). Pieces of 20 characters or less are dropped,
+    because they are usually headings or fragments like "Fig. 2" and not real sentences."""
     out = []
     for para in re.split(r"\n\s*\n", text):
         out.extend(s.strip() for s in _SENT_SPLIT.split(para.strip()) if len(s.strip()) > 20)
@@ -63,7 +82,11 @@ def sentences(text: str) -> list[str]:
 
 
 def _quote(sent: str, m: re.Match | None = None) -> str:
-    """Verbatim quote: the whole sentence, or a <=300-char window around the match."""
+    """Verbatim quote: the whole sentence, or a <=300-char window around the match.
+
+    The window starts about 100 characters before the matched word, so the reader sees some context before it,
+    and is moved left if needed so it never runs past the end of the sentence.
+    """
     if len(sent) <= MAX_QUOTE:
         return sent
     c = m.start() if m else 0
@@ -72,17 +95,26 @@ def _quote(sent: str, m: re.Match | None = None) -> str:
 
 
 def run_rules(text: str, section_name: str) -> list[dict]:
+    """Check every sentence against every rule and return the findings as review issues.
+
+    Some rules only make sense for one section type: missing process conditions only in Methods, missing
+    uncertainty only in Results. That is why the section type is worked out first.
+    """
     stype = section_type(section_name)
     found: list[dict] = []
-    per_rule: dict[str, int] = {}
+    per_rule: dict[str, int] = {}  # how many findings each rule has made so far in this section
 
     def add(rule, sent, m, point, suggestion, severity, cap):
+        # `cap` = the most findings this rule may add per section. Why: a rule that fires on every sentence
+        # would flood the review with near-identical issues; one or two examples are enough for the author.
+        # source="rule" marks the issue as coming from these rules, not from the model, so it stays traceable.
         if per_rule.get(rule, 0) >= cap:
             return
         per_rule[rule] = per_rule.get(rule, 0) + 1
         found.append({"point": point, "severity": severity, "quote": _quote(sent, m), "suggestion": suggestion,
                       "source": "rule", "rule": rule})
 
+    # `m := ...` stores the match and tests it in one step; m tells us which words matched and where.
     for s in sentences(text):
         if (m := OVERCLAIM.search(s)) and not THEORY.search(s):
             add("overclaim", s, m, f"Overclaiming: '{m.group(0)}' states more than the evidence in this section supports.",
@@ -106,6 +138,7 @@ def run_rules(text: str, section_name: str) -> list[dict]:
                     f"Process step '{m.group(0)}' is missing its {' and '.join(miss)}, so it cannot be reproduced.",
                     f"State the {' and '.join(miss)} (and atmosphere if relevant) for this step.", "major", 2)
         if stype == "results" and RESULT_VERB.search(s) and NUMBER.search(s) and not UNCERTAINTY.search(s):
+            # Only flag real measurements (a decimal number or a percentage), not plain counts like "3 samples".
             if re.search(r"\d+\.\d+|\d+\s*%", s):
                 add("no_uncertainty", s, RESULT_VERB.search(s),
                     "A quantitative result is reported without uncertainty (no error bars, SD or CI) or n.",
@@ -114,8 +147,15 @@ def run_rules(text: str, section_name: str) -> list[dict]:
 
 
 def merge(review: dict, findings: list[dict]) -> tuple[dict, dict]:
-    """Merge rule findings into a model review. Returns (review, stats)."""
-    stats = {"rule_findings": len(findings), "added": 0, "upgraded": 0, "already_present": 0}
+    """Merge rule findings into a model review. Returns (review, stats).
+
+    For each finding: if the model already raised an issue on (nearly) the same sentence, we do not add a
+    duplicate; we only raise its severity to "major" when the rule says so. Otherwise the finding is added.
+    "Same sentence" = the two quotes match with a fuzzy score of 85 or more (after the same cleaning as the
+    quote checker). Quotes of 15 characters or less are ignored for matching because they match too easily.
+    stats counts what happened, so the benchmark can report how much the rules actually added.
+    """
+    stats ={"rule_findings": len(findings), "added": 0, "upgraded": 0, "already_present": 0}
     issues = review["issues"]
     for f in findings:
         nq = normalize(f["quote"])
@@ -135,5 +175,5 @@ def merge(review: dict, findings: list[dict]) -> tuple[dict, dict]:
             continue
         issues.append(f)
         stats["added"] += 1
-    issues.sort(key=lambda i: 0 if i["severity"] == "major" else 1)
+    issues.sort(key=lambda i: 0 if i["severity"] == "major" else 1)  # major issues first, as in a model review
     return review, stats

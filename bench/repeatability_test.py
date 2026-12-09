@@ -9,6 +9,15 @@ Timing and other bookkeeping in meta are not compared.
 Writes results/repeatability/runs.jsonl (resumable) and results/repeatability/report.md.
 
   python bench/repeatability_test.py
+
+WHY THIS TEST
+    Scivalon asked for consistent output: the same section must give the same review. This test proves it with
+    numbers instead of a promise: 25 runs on the same section, and we count how many are exactly identical.
+    Two modes are tested because they answer two different questions:
+      (a) is the model itself deterministic? (useful if the cache is ever cleared or not used)
+      (b) does the cache guarantee identical answers? (what a user of the service actually gets)
+    "Identical" is checked with a SHA-256 fingerprint of the review (see digest()), so even a one-character
+    difference counts as different.
 """
 from __future__ import annotations
 
@@ -36,6 +45,8 @@ OUT = ROOT / "results/repeatability"
 
 
 def digest(review: dict | None) -> str:
+    """Short fingerprint of a review (first 16 characters of its SHA-256). Equal fingerprints = identical reviews.
+    sort_keys=True makes the JSON text independent of key order, so only real content differences count."""
     return hashlib.sha256(json.dumps(review, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16] \
         if review else "INVALID"
 
@@ -71,7 +82,9 @@ def main():
 
 
 def log(path, sid, mode, i, res, wall):
-    rec = {"section": sid, "mode": mode, "i": i, "ok": res["ok"], "digest": digest(res["review"]),
+    """Append one run to runs.jsonl. The full review is stored for every uncached run (to inspect differences)
+    and only once for cached runs (they are identical by design, so storing all 25 would just waste space)."""
+    rec ={"section": sid, "mode": mode, "i": i, "ok": res["ok"], "digest": digest(res["review"]),
            "cached": res["meta"].get("cached"), "latency_s": round(wall, 3),
            "n_chunks": res["meta"]["n_chunks"], "review": res["review"] if i == 0 or mode == "no_cache" else None}
     with path.open("a", encoding="utf-8") as f:
@@ -80,7 +93,8 @@ def log(path, sid, mode, i, res, wall):
 
 
 def report(runs):
-    R = [json.loads(l) for l in runs.read_text().splitlines() if l.strip()]
+    """Write report.md: per section and mode, how many runs equal run 1 and how many different outputs exist."""
+    R =[json.loads(l) for l in runs.read_text().splitlines() if l.strip()]
     L = ["# Repeatability test (qwen3-4b, temperature 0, seed 0, prompt v3, same GGUF file)", "",
          "| Section | Chunks | Mode | Runs | Identical to run 1 | Distinct outputs | Served from cache | Mean wall-clock s/call |",
          "|---|---|---|---|---|---|---|---|"]

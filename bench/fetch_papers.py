@@ -7,6 +7,12 @@ Usage:
   python bench/fetch_papers.py --ids 2612.03912 2611.38426 ...
   python bench/fetch_papers.py --list data/papers.txt
 To use papers you already have (e.g. Scivalon's curated set as .txt files) see bench/import_sections.py.
+
+Why arXiv HTML: arXiv papers are open access, so they can be used and shared legally, and the HTML version
+keeps the section structure and real text. Extracting text from PDFs gives broken lines, merged columns and
+garbled formulas, which would test the PDF reader instead of the model.
+Why recent papers (2026 ids): the models were trained on older internet text. Recent papers cannot have been in
+their training data, so the models cannot simply remember reviews or discussions of them.
 """
 from __future__ import annotations
 
@@ -22,6 +28,8 @@ from bs4 import BeautifulSoup
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "sections"
 RAW = ROOT / "data" / "raw"
+# KEEP: section headings worth reviewing (introduction, methods, results, discussion ...).
+# SKIP: parts that are not scientific content (acknowledgements, references, funding, appendices ...).
 KEEP = re.compile(r"intro|related|background|method|approach|data|experiment|result|discussion|conclusion|"
                   r"evaluation|analysis|limitation|model|setup|study|design", re.I)
 SKIP = re.compile(r"acknowledg|reference|appendix|supplement|author contribution|funding|declaration|"
@@ -29,6 +37,12 @@ SKIP = re.compile(r"acknowledg|reference|appendix|supplement|author contribution
 
 
 def clean(el) -> str:
+    """Turn one HTML section into plain paragraphs of text.
+
+    Removed: figures, tables, citations, footnotes and display equations, because they are not readable prose
+    and would only confuse the model. Paragraphs of 40 characters or less (captions, leftovers) are dropped.
+    Spaces before punctuation, left over from removed citations, are tidied up.
+    """
     for bad in el.select("math, .ltx_Math, figure, table, .ltx_tabular, .ltx_bibliography, .ltx_note, "
                          "cite, .ltx_cite, .ltx_ref, sup, .ltx_equation, .ltx_equationgroup"):
         # Keep the alt-text of inline math so sentences stay readable, drop the rest.
@@ -46,7 +60,12 @@ def clean(el) -> str:
 
 
 def fetch(arxiv_id: str, client: httpx.Client) -> list[dict]:
-    url = f"https://arxiv.org/html/{arxiv_id}"
+    """Download one paper (or reuse the saved copy in data/raw) and return its usable sections.
+
+    The page is saved after the first download, so re-running the script does not download it again (faster,
+    and polite to arXiv). Sections shorter than 800 characters are skipped as too short to review.
+    """
+    url =f"https://arxiv.org/html/{arxiv_id}"
     cache = RAW / f"{arxiv_id}.html"
     if cache.exists():
         html = cache.read_text(encoding="utf-8")

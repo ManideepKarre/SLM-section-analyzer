@@ -1,5 +1,17 @@
 # Model registry. Keys are used on the command line (--model / --models).
 # model_path is relative to the repo root; run `python scripts/download_models.py` to fetch the GGUF files.
+#
+# WHY THIS FILE: every model we tried is described here once (which engine runs it, which file or API name).
+# The service, the command line tool and the benchmark all read this same list, so adding or switching a model
+# never needs a code change. Each entry's "backend" picks the engine (see slm_analyzer/backends.py):
+#   llama_cpp = run the GGUF file inside Python (the benchmark setup)
+#   ollama    = ask a local Ollama server (easiest on Windows/macOS)
+#   openai    = an OpenAI-style cloud API (the GPT-4o mini baseline)
+#   replay    = saved answers from someone else, scored the same way
+# params_b (billions of parameters) and note are only information for people; the code ignores them.
+#
+# default_model is used when no model is chosen: Qwen3-4B, because it had the best quote accuracy,
+# consistency and judge score in the benchmark (see docs/MODEL_SELECTION.md).
 default_model: qwen3-4b
 
 models:
@@ -64,6 +76,8 @@ models:
     name: gpt-4o-mini (provided)
 
 # --- Cost model -----------------------------------------------------------------------------------
+# Used by bench/score.py and bench/cost_analysis.py to turn tokens and seconds into dollars. Every number has its
+# source and date next to it, so anyone can check or update it. Numbers marked ASSUMPTION were not measured.
 pricing:
   # USD per 1M tokens, OpenAI standard tier, read from developers.openai.com/api/docs/pricing on 2026-12-03.
   api:

@@ -6,6 +6,9 @@ configurable because we don't know the supplier's format yet:
          --name gpt-4o-mini-provided
 Output: results/raw/<name>.jsonl, scored by bench/score.py like any other model.
 If their outputs use a different JSON shape (other key names), add a mapping in `to_review()`.
+
+Why: the fairest baseline is the output of Scivalon's own production system. If they share it, this script
+converts it into our raw format, so it is checked and scored by exactly the same code as our models.
 """
 import argparse
 import json
@@ -19,7 +22,8 @@ from slm_analyzer.quotes import verify_review  # noqa: E402
 
 
 def to_review(out):
-    text = out if isinstance(out, str) else json.dumps(out)
+    """Read one supplied output into a checked review, using the same parser as for our own models."""
+    text =out if isinstance(out, str) else json.dumps(out)
     return parse_review(text)
 
 
@@ -33,6 +37,7 @@ def main():
     ap.add_argument("--set", default=str(ROOT / "data" / "benchmark" / "set_v1.jsonl"))
     a = ap.parse_args()
     raw = Path(a.path).read_text(encoding="utf-8")
+    # Accept both formats: a JSON list ([...]) or JSONL (one JSON object per line).
     recs = json.loads(raw) if raw.lstrip().startswith("[") else [json.loads(l) for l in raw.splitlines() if l.strip()]
     items = {json.loads(l)["id"]: json.loads(l) for l in Path(a.set).read_text(encoding="utf-8").splitlines() if l}
     out = ROOT / "results" / "raw" / f"{a.name}.jsonl"

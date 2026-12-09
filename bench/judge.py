@@ -9,6 +9,16 @@ Output: results/judge/<judge>.jsonl (resumable) and a per-model table appended t
 
 Known bias: the judge is an OpenAI model, as is the baseline (possible self-preference). Treat scores as one
 signal next to planted-flaw recall and manual review, not as ground truth.
+
+WHY AN AI JUDGE
+    Quote accuracy and planted flaws can be checked by code, but "is this issue actually correct and useful?"
+    needs judgement. Asking human experts to read hundreds of reviews was not possible in the time available, so
+    a strong model reads each review next to the section and gives scores using a fixed rubric (the four
+    questions below). It is a common, cheap way to compare review quality at scale.
+
+WHY "BLIND" AND RANDOM ORDER
+    The judge never sees which model wrote the review, and the reviews come in a shuffled order. Otherwise the judge
+    could favour a famous model's name, or score the first reviews differently from the last ones.
 """
 from __future__ import annotations
 
@@ -23,6 +33,9 @@ import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# The rubric: the judge's instructions. Four dimensions, each scored 1-5, with a written meaning for 5 and 1 so
+# the judge uses the scale the same way for every review. invalid_issues counts outright wrong issues, which
+# matters more to a user than a slightly lower average score.
 RUBRIC = """You are an expert scientific peer reviewer evaluating the quality of an automated review of ONE paper section.
 Read the section and the review. Judge only against the section text. Score each dimension 1-5:
 
@@ -35,6 +48,7 @@ Return JSON only: {"correctness": n, "specificity": n, "usefulness": n, "coverag
 "invalid_issues": number of issues that are wrong or unsupported, "most_important_missed": "short text or none",
 "rationale": "2-3 sentences"}"""
 
+# The exact JSON shape the judge must answer in (OpenAI structured outputs), so every judgement can be read by code.
 SCHEMA = {
     "type": "object",
     "properties": {k: {"type": "integer"} for k in ("correctness", "specificity", "usefulness", "coverage", "invalid_issues")}
@@ -60,8 +74,10 @@ def main():
     ap.add_argument("--models", nargs="*", help="default: every file in results/raw except tagged ablations")
     ap.add_argument("--run", type=int, default=0)
     a = ap.parse_args()
+    # The API key comes from the environment, never from the code (so it is never committed to GitHub).
     key = os.environ["OPENAI_API_KEY"]
     items = {json.loads(l)["id"]: json.loads(l) for l in (ROOT / "data/benchmark/set_v1.jsonl").read_text(encoding="utf-8").splitlines() if l}
+    # Files with "__" in the name are variants (e.g. qwen3-4b__unconstrained); only the main runs are judged.
     files = [f for f in sorted((ROOT / "results/raw").glob("*.jsonl")) if "__" not in f.stem]
     if a.models:
         files = [f for f in files if f.stem in a.models]
@@ -76,6 +92,8 @@ def main():
     done = set()
     if out.exists():
         done = {(json.loads(l)["model"], json.loads(l)["item_id"]) for l in out.read_text().splitlines() if l}
+    # Shuffle with a fixed seed (7): the order is random for the judge, but the same every time we run the
+    # script, so a stopped run continues in the same order and the experiment can be repeated exactly.
     random.Random(7).shuffle(jobs)
     client = httpx.Client(timeout=300, headers={"Authorization": f"Bearer {key}"})
     for n, (model, r) in enumerate(jobs, 1):
@@ -87,6 +105,8 @@ def main():
         body = {"model": a.judge, "messages": [{"role": "system", "content": RUBRIC}, {"role": "user", "content": user}],
                 "response_format": {"type": "json_schema", "json_schema": {"name": "judgement", "strict": True,
                                                                            "schema": SCHEMA}}}
+        # Up to 4 tries: wait 5, 10, 15 s after a rate limit or a temporary server error; stop at once if the
+        # account has no credit left, because waiting cannot fix that.
         for attempt in range(4):
             resp = client.post("https://api.openai.com/v1/chat/completions", json=body)
             if resp.status_code == 429 and "insufficient_quota" in resp.text:

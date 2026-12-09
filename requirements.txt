@@ -1,3 +1,7 @@
+# Everything needed for the service AND the benchmark tools:  pip install -r requirements.txt
+# ">=" sets a minimum version: older versions lack features we use (for example GBNF grammars in llama-cpp-python).
+# For the Ollama demo only, the much smaller requirements-demo.txt is enough (no compiler needed).
+# What each library does is explained in pyproject.toml.
 llama-cpp-python>=0.3.8
 pydantic>=2.6
 rapidfuzz>=3.6
@@ -9,5 +13,5 @@ beautifulsoup4>=4.12
 lxml>=5
 scikit-learn>=1.4
 huggingface_hub>=0.24
-pytest>=8
+pytest>=8         # runs the tests in tests/
 matplotlib>=3.8   # only for bench/make_chart.py
